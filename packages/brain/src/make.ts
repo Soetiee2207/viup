@@ -14,6 +14,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import {parseArgs} from 'node:util';
+import {eq} from 'drizzle-orm';
 import {createDb, ensureDefaultChannel, findRepoRoot, loadEnv, migrateDb, schema} from '@viup/core';
 import {captionText, suggestHooks} from './captions.ts';
 import {FORMATS} from './formats.ts';
@@ -153,7 +154,14 @@ if (values.auto) {
 					const idea = await nextIdea(db, format);
 					if (!idea) break;
 					console.log(`\n--- [${format}] ${idea.title} (điểm ${idea.score?.toFixed(1)}) ---`);
-					ok = await produce(idea.title, format, day);
+					try {
+						ok = await produce(idea.title, format, day);
+					} catch (e) {
+						// Lỗi render (thường do edge-tts), không phải lỗi ý tưởng: trả ý tưởng về kho, bỏ ô này, làm tiếp ô sau
+						console.error(`✗ ${(e as Error).message} — "${idea.title}" để lần chạy sau`);
+						await db.update(schema.ideas).set({status: 'new'}).where(eq(schema.ideas.id, idea.id));
+						break;
+					}
 				}
 				if (ok) made++;
 				else {

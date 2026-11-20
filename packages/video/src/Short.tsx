@@ -1,8 +1,8 @@
 import React, {useMemo} from 'react';
-import {AbsoluteFill, Audio, Easing, interpolate, random, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, Easing, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {z} from 'zod';
 import {Cover} from './Cover';
-import {Scene, stickerText, type CrabConfig} from './Scene';
+import {ACCENT, displayText, Scene, SOFT, type CrabConfig} from './Scene';
 import {Subtitle} from './Subtitle';
 import {buildTimeline, type Scene as SceneData} from './timeline';
 import type {Manifest} from './types';
@@ -65,26 +65,24 @@ const exitStyle = (kind: SceneData['transition'], p: number): React.CSSPropertie
 const Hook: React.FC<{text: string; end: number}> = ({text, end}) => {
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
-	const slam = spring({frame, fps, config: {damping: 12, stiffness: 260, overshootClamping: true}});
+	const enter = spring({frame, fps, config: SOFT});
 	const out = interpolate(frame, [end - 6, end], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-	const shake = frame < 12 ? (1 - frame / 12) * 16 : 0;
 	return (
 		<div
 			style={{
-				...stickerText,
+				...displayText,
 				position: 'absolute',
-				top: 150,
-				left: 40,
-				right: 40,
-				fontSize: text.length > 16 ? 112 : 136,
-				color: '#ffd43b',
-				WebkitTextStroke: '22px #1b1430',
+				top: 170,
+				left: 60,
+				right: 60,
+				fontSize: text.length > 16 ? 100 : 120,
 				textTransform: 'uppercase',
-				opacity: out,
-				transform: `translate(${(random(`hx${frame}`) - 0.5) * shake}px, ${(random(`hy${frame}`) - 0.5) * shake}px) rotate(-4deg) scale(${(2.4 - 1.4 * slam) * (0.9 + 0.1 * out)})`,
+				opacity: Math.min(enter, out),
+				transform: `translateY(${(1 - enter) * 40}px)`,
 			}}
 		>
 			{text}
+			<div style={{margin: '18px auto 0', height: 10, width: 200 * enter, borderRadius: 5, background: ACCENT}} />
 		</div>
 	);
 };
@@ -109,7 +107,7 @@ export const Short: React.FC<ShortProps> = ({manifest, ...p}) => {
 	const music = manifest.music ?? p.music;
 
 	return (
-		<AbsoluteFill style={{background: '#1b1430'}}>
+		<AbsoluteFill style={{background: '#0a0d14'}}>
 			{inTransition && (
 				<AbsoluteFill style={exitStyle(scene.transition, progress)}>
 					<Scene scene={prev} crab={crab} talk={talk} />
@@ -119,7 +117,7 @@ export const Short: React.FC<ShortProps> = ({manifest, ...p}) => {
 				<Scene scene={scene} crab={crab} talk={talk} />
 			</AbsoluteFill>
 			{scene.transition === 'flash' && tf < TRANSITION_FRAMES && (
-				<AbsoluteFill style={{background: 'white', opacity: 1 - tf / TRANSITION_FRAMES}} />
+				<AbsoluteFill style={{background: 'white', opacity: 0.5 * (1 - tf / TRANSITION_FRAMES)}} />
 			)}
 			{frame < hookEnd && manifest.hook && <Hook text={manifest.hook} end={hookEnd} />}
 			<div style={{position: 'absolute', top: 1190, left: 40, right: 40}}>

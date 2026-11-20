@@ -2,8 +2,8 @@
 
 **Scene engine:** từ `spec.json` (VideoSpec) ra MP4 1080×1920.
 - Mỗi câu chia 1–3 *beat* (~1–2 giây), mỗi beat là một cảnh kín màn hình.
-- Nền động theo cảm xúc; máy quay zoom và lắc.
-- Đồ vật (icon Fluent Emoji Flat, MIT) có mắt và miệng biết nhép.
+- Phong cách "phim giải thích" cho người lớn: nền tối trầm theo cảm xúc + quầng sáng + hạt film, chữ sạch có nền mờ, một màu nhấn vàng cam; chuyển động êm, không nảy/lắc mạnh.
+- Đồ vật (icon Fluent Emoji Flat, MIT) không có mặt; chỉ nhân vật khách mới có mắt và miệng biết nhép.
 - Chú cua tham gia trong cảnh.
 - SFX tự tổng hợp, tiêu đề hook đầu video, phụ đề khớp từng từ.
 - Ảnh bìa (`src/Cover.tsx`): cua + `title` của spec, đặt ở 2 khung hình đầu (TikTok/YouTube lấy khung đầu làm thumbnail) và xuất thêm `<tên video>.jpg`.
@@ -56,7 +56,7 @@ Kịch bản cũ `script.txt`: render thẳng file .txt, hoặc chuyển sang sp
 }
 ```
 
-**Nhân vật khách** (`guest`): `icon` = tên icon, `name` = bảng tên vàng (≤ 14 ký tự), `voice`:
+**Nhân vật khách** (`guest`): `icon` = tên icon, `name` = tên hiện trên phụ đề (≤ 14 ký tự), `voice`:
 
 | voice | Giọng (edge-tts) |
 |---|---|
@@ -64,7 +64,7 @@ Kịch bản cũ `script.txt`: render thẳng file .txt, hoặc chuyển sang sp
 | `be` | HoaiMy +18%, cao giọng +35Hz (trẻ con) |
 | `tram` | NamMinh +6%, trầm −28Hz |
 
-Video có khách sẽ hiện phụ đề trong ô màu: tím là cua, đỏ là khách. Câu của khách, hoặc beat có layout `dialogue`, dựng thành cảnh hai nhân vật. Một phần câu của cua không có hình cũng được dựng thành cảnh này.
+Video có khách: phụ đề có vạch màu bên trái (cam là cua, xanh là khách), tên khách hiện phía trên. Câu của khách, hoặc beat có layout `dialogue`, dựng thành cảnh hai nhân vật. Một phần câu của cua không có hình cũng được dựng thành cảnh này.
 
 Trường của beat (đều tuỳ chọn, thiếu thì engine tự chọn theo cảm xúc và số hình):
 
@@ -72,9 +72,9 @@ Trường của beat (đều tuỳ chọn, thiếu thì engine tự chọn theo 
 |---|---|
 | `from` | cụm từ mở đầu beat; bỏ trống = cắt ở dấu câu / chỗ ngắt giọng gần mốc chia đều |
 | `layout` | `crab-closeup` (cua cận mặt phản ứng) · `crab-presents` (cua cạnh đồ vật) · `object-hero` (đồ vật to, cua nhỏ ở góc) · `versus` (2 đồ vật đối đầu — chỉ khi ghi rõ) · `count` (đếm, số chạy lên) · `dialogue` (khách ở trên bên phải, cua ở dưới bên trái; ai đang nói thì to hơn và nghiêng người) |
-| `props` | `[{"icon": "coin", "count": 1, "face": true}]` — `face` mặc định bật, trừ icon vốn có mặt (con vật, người) |
+| `props` | `[{"icon": "coin", "count": 1, "face": true}]` — `face` mặc định tắt (nhân vật khách thì bật, trừ icon vốn có mặt như con vật, người) |
 | `label` | nhãn chữ to ở trên |
-| `bg` | `burst` (tia sáng xoay) · `speedlines` (nhấn mạnh) · `bokeh` (bình thường) · `gloom` (buồn, mưa) |
+| `bg` | `burst` (quầng sáng, vệt sáng mờ quay chậm) · `speedlines` (vạch mảnh lao ra, nhấn mạnh) · `bokeh` (bụi sáng trôi, bình thường) · `gloom` (buồn, mưa) |
 | `transition` | `slide` · `zoom` · `flash` · `spin` · `cut` |
 | `sfx` | `whoosh` · `pop` · `boing` · `ding` · `scratch` · `none` — thay SFX mở đầu beat (pop/ding theo icon và nhãn vẫn tự có) |
 

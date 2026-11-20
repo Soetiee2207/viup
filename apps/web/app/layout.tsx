@@ -1,7 +1,9 @@
 import type {Metadata} from 'next';
-import {schema} from '@viup/core';
+import Link from 'next/link';
+import {readPublishSettings, schema} from '@viup/core';
+import {allAuthStatus, AUTH_PLATFORMS} from '@/lib/auth';
 import {getDb} from '@/lib/db';
-import {geminiUsage, isRunning, timerInfo} from '@/lib/viup';
+import {geminiUsage, isRunning, PLATFORM_LABEL, timerInfo} from '@/lib/viup';
 import {runDaily} from './actions';
 import {ActionButton, AutoRefresh, Nav} from './ui';
 import './globals.css';
@@ -26,6 +28,10 @@ export default async function RootLayout({children}: {children: React.ReactNode}
 	const usage = await geminiUsage(db);
 	const main = usage.find((u) => !u.model.includes('lite'))?.n ?? 0;
 	const lite = usage.find((u) => u.model.includes('lite'))?.n ?? 0;
+	// Cảnh báo nền tảng đang bật tự đẩy nháp mà đăng nhập đã hỏng
+	const drafts = readPublishSettings();
+	const auth = await allAuthStatus();
+	const broken = AUTH_PLATFORMS.filter((p) => drafts[p] && !auth[p].ok);
 
 	return (
 		<html lang="vi">
@@ -61,6 +67,11 @@ export default async function RootLayout({children}: {children: React.ReactNode}
 						{running ? 'Đang chạy…' : '▶ Làm video ngay'}
 					</ActionButton>
 				</section>
+				{broken.length > 0 && (
+					<Link href="/settings#ket-noi" className="alert">
+						⚠ {broken.map((p) => PLATFORM_LABEL[p]).join(', ')} cần đăng nhập lại — video sẽ không tự đẩy nháp được. Bấm vào đây.
+					</Link>
+				)}
 				<AutoRefresh active={running} />
 				<main>{children}</main>
 			</body>

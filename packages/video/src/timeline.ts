@@ -37,7 +37,7 @@ const MAX_BEATS = 3;
 // Bắt đầu chuyển cảnh sớm hơn giọng một chút cho cảm giác "bắt nhịp"
 const LEAD_SECONDS = 0.12;
 const HOOK_SECONDS = 2.2;
-const LINE_TRANSITIONS: Transition[] = ['slide', 'spin'];
+const LINE_TRANSITIONS: Transition[] = ['slide', 'zoom'];
 
 // Icon có tên chứa các từ này vốn đã có mặt (con vật, người...) -> không gắn mặt thêm
 const HAS_FACE = new Set(
@@ -51,8 +51,9 @@ const HAS_FACE = new Set(
 
 export const hasOwnFace = (icon: string) => icon.split('-').some((part) => HAS_FACE.has(part));
 
-const normProps = (props: Prop[] | undefined): ScenePropItem[] =>
-	(props ?? []).map((p) => ({icon: p.icon, count: Math.max(1, p.count ?? 1), face: p.face ?? !hasOwnFace(p.icon)}));
+// Đồ vật minh hoạ mặc định KHÔNG gắn mắt/miệng (cho bớt trẻ con); chỉ nhân vật khách mới có mặt biết nói
+const normProps = (props: Prop[] | undefined, character = false): ScenePropItem[] =>
+	(props ?? []).map((p) => ({icon: p.icon, count: Math.max(1, p.count ?? 1), face: p.face ?? (character && !hasOwnFace(p.icon))}));
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
@@ -152,11 +153,11 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 			let props = normProps(beat.props);
 			// Khách nói mà beat không tự chọn cảnh riêng -> cảnh đối thoại (cua + khách)
 			if (manifest.guest && (beat.layout === 'dialogue' || (who === 'guest' && (!beat.layout || beat.layout === 'crab-closeup' || beat.layout === 'crab-presents')))) {
-				props = normProps([{icon: manifest.guest!.icon}]);
+				props = normProps([{icon: manifest.guest!.icon}], true);
 			}
 			// Cua nói trong video kể chuyện, beat không có hình -> cua quay sang nói với khách (thỉnh thoảng cận mặt cua)
 			const crabTalksToGuest = who === 'crab' && manifest.guest && !beat.layout && props.length === 0 && variant % 3 !== 0;
-			if (crabTalksToGuest) props = normProps([{icon: manifest.guest!.icon}]);
+			if (crabTalksToGuest) props = normProps([{icon: manifest.guest!.icon}], true);
 			if (props.length === 0 && beat.layout && beat.layout !== 'crab-closeup') props = lastProps;
 			if (props.length > 0) lastProps = props;
 			let layout = (who === 'guest' || crabTalksToGuest || beat.layout === 'dialogue') && props[0]?.icon === manifest.guest!.icon && props.length === 1 && beat.layout !== 'object-hero' ? 'dialogue' : (beat.layout ?? layoutFor(props, variant));
@@ -200,12 +201,10 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 			// SFX mở đầu beat
 			const auto: Sfx | null =
 				transition === 'flash' || (layout === 'crab-closeup' && line.emotion === 'ngacnhien')
-					? 'scratch'
+					? 'whoosh'
 					: transition === 'slide' || transition === 'spin'
 						? 'whoosh'
-						: layout === 'crab-closeup' && bi === 0
-							? 'boing'
-							: null;
+						: null;
 			const first = beat.sfx === 'none' ? null : (beat.sfx ?? auto);
 			if (first) sfx.push({frame: from, sound: first, volume: first === 'whoosh' ? 0.35 : 0.5});
 			// Đồ vật bật vào -> pop, nhãn hiện -> ding (khớp với hoạt ảnh trong Scene.tsx)

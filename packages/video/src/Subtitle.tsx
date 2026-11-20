@@ -1,10 +1,10 @@
 import React from 'react';
 import {spring, useCurrentFrame, useVideoConfig} from 'remotion';
-import {stickerText} from './Scene';
+import {ACCENT, displayText, SOFT} from './Scene';
 import type {Word} from './types';
 
-// Phụ đề kiểu Shorts: hiện nhóm từ của beat hiện tại, tô vàng đúng từ đang đọc (mốc WordBoundary)
-// Video kể chuyện: phụ đề nằm trong khung màu theo người nói (cua: tím đậm, khách: đỏ) + bảng tên của khách
+// Phụ đề kiểu Shorts: hiện nhóm từ của beat hiện tại, tô màu nhấn đúng từ đang đọc (mốc WordBoundary)
+// Video kể chuyện: thêm vạch màu bên trái khung theo người nói (cua: cam, khách: xanh) + tên khách
 export const Subtitle: React.FC<{words: Word[]; startFrame: number; who?: 'crab' | 'guest'; name?: string; story?: boolean}> = ({
 	words,
 	startFrame,
@@ -15,34 +15,29 @@ export const Subtitle: React.FC<{words: Word[]; startFrame: number; who?: 'crab'
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
 	const t = frame / fps;
-	const pop = spring({frame: frame - startFrame, fps, config: {damping: 12, stiffness: 220}});
+	const pop = spring({frame: frame - startFrame, fps, config: SOFT});
+	const color = who === 'guest' ? '#5fb3d9' : '#e8734a';
 
-	const box: React.CSSProperties = story
-		? {
-				background: who === 'guest' ? '#e03131' : '#3b2a7a',
-				border: '8px solid #1b1430',
-				borderRadius: 34,
-				padding: '18px 26px 22px',
-				boxShadow: '0 12px 0 #1b1430',
-				WebkitTextStroke: '10px #1b1430',
-			}
-		: {};
+	// Luôn có nền tối mờ để đọc được cả khi phụ đề nằm trên cua/đồ vật sáng màu
+	const box: React.CSSProperties = {
+		background: 'rgba(8,10,18,0.6)',
+		borderRadius: 18,
+		padding: '14px 22px 18px',
+		...(story ? {borderLeft: `10px solid ${color}`} : {}),
+	};
 	return (
 		<div style={{display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
 			{story && name && who === 'guest' && (
 				<div
 					style={{
-						...stickerText,
-						fontSize: 44,
-						WebkitTextStroke: '0px',
-						background: '#ffd43b',
-						color: '#1b1430',
-						border: '6px solid #1b1430',
-						borderRadius: 20,
-						padding: '4px 22px',
-						marginBottom: -14,
-						zIndex: 1,
-						transform: `rotate(-3deg) scale(${pop})`,
+						...displayText,
+						fontSize: 40,
+						fontWeight: 700,
+						textTransform: 'uppercase',
+						letterSpacing: '0.06em',
+						color,
+						marginBottom: 10,
+						opacity: pop,
 					}}
 				>
 					{name}
@@ -50,11 +45,12 @@ export const Subtitle: React.FC<{words: Word[]; startFrame: number; who?: 'crab'
 			)}
 		<div
 			style={{
-				...stickerText,
+				...displayText,
 				...box,
-				fontSize: 72,
-				lineHeight: 1.25,
-				transform: `scale(${0.8 + 0.2 * pop})`,
+				fontSize: 66,
+				fontWeight: 700,
+				lineHeight: 1.3,
+				transform: `translateY(${(1 - pop) * 16}px)`,
 				opacity: pop,
 			}}
 		>
@@ -65,9 +61,8 @@ export const Subtitle: React.FC<{words: Word[]; startFrame: number; who?: 'crab'
 						key={i}
 						style={{
 							display: 'inline-block',
-							margin: '0 10px',
-							color: active ? '#ffd43b' : 'white',
-							transform: active ? 'scale(1.15) translateY(-4px)' : undefined,
+							margin: '0 9px',
+							color: active ? ACCENT : 'white',
 						}}
 					>
 						{w.text}

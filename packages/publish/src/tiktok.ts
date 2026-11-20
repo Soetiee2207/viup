@@ -5,6 +5,7 @@ import {createHash, randomBytes} from 'node:crypto';
 import {closeSync, existsSync, openSync, readFileSync, readSync, statSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {secretsPath, type StatItem} from '@viup/core';
+import {authTimeout, statusFromError, type AuthStatus} from './auth.ts';
 
 const SCOPES = ['user.info.basic', 'video.upload', 'video.list']; // video.list: lấy lượt xem cho trang Thống kê
 // Phải trùng y nguyên Redirect URI (tab Desktop) đã khai trong TikTok developer portal
@@ -66,11 +67,22 @@ export const tiktokAuth = async () => {
 				res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
 				res.end(ok ? '<h2>viup: đăng nhập TikTok thành công, có thể đóng tab này.</h2>' : `<h2>Lỗi: ${error ?? 'state không khớp'}</h2>`);
 				for (const s of servers) s.close();
+				clearTimeout(timer);
 				ok ? resolve(got) : reject(new Error(`Đăng nhập thất bại: ${url.searchParams.get('error_description') ?? error ?? 'state không khớp'}`));
 			}),
 		);
-		// "localhost" có thể là IPv4 hoặc IPv6 tuỳ trình duyệt -> nghe cả hai
-		servers.forEach((s, i) => s.on('error', () => {}).listen(PORT, i ? '::1' : '127.0.0.1'));
+		const timer = authTimeout(reject, () => servers.forEach((s) => s.close()));
+		// "localhost" có thể là IPv4 hoặc IPv6 tuỳ trình duyệt -> nghe cả hai; IPv4 lỗi = cổng đang bị lần đăng nhập trước giữ
+		servers.forEach((s, i) =>
+			s
+				.on('error', (e) => {
+					if (i) return;
+					clearTimeout(timer);
+					servers.forEach((x) => x.close());
+					reject(new Error(`Không mở được cổng ${PORT}: ${e.message}`));
+				})
+				.listen(PORT, i ? '::1' : '127.0.0.1'),
+		);
 		const authUrl = `https://www.tiktok.com/v2/auth/authorize/?${new URLSearchParams({
 			client_key: client.client_key,
 			scope: SCOPES.join(','),
@@ -98,6 +110,16 @@ const accessToken = async () => {
 	const t = await requestToken({grant_type: 'refresh_token', refresh_token: token.refresh_token});
 	saveToken(t);
 	return t.access_token;
+};
+
+export const tiktokStatus = async (): Promise<AuthStatus> => {
+	try {
+		await accessToken();
+		const token: Token = JSON.parse(readFileSync(TOKEN_FILE(), 'utf8'));
+		return {ok: true, message: 'Đã kết nối', expiresAt: token.refresh_expires_at};
+	} catch (e) {
+		return statusFromError(e);
+	}
 };
 
 const tiktokApi = async (token: string, method: 'GET' | 'POST', path: string, body?: unknown) => {

@@ -96,7 +96,10 @@ try {
 	const draftNote = drafts === 0 ? 'Đã đẩy nháp TikTok + YouTube cho video hôm nay.' : 'Đẩy nháp có lỗi, xem log (lần chạy sau thử lại).';
 	log(draftNote);
 	if (code === 0) await notify('viup: đã làm video', `${summary}\n${draftNote}`);
-	else await notify('viup: chưa làm đủ video', `${summary}\nXem log: data/logs/${today}.log (thường do hết lượt Gemini, lần chạy sau sẽ làm bù).`);
+	else {
+		log(`⚠ Chưa làm đủ video (mã ${code}), lần chạy sau sẽ làm bù.`);
+		await notify('viup: chưa làm đủ video', `${summary}\nXem log: data/logs/${today}.log (lỗi Gemini, giọng đọc hoặc render; lần chạy sau sẽ làm bù).`);
+	}
 	log('=== Xong ===');
 } catch (e) {
 	log(`LỖI: ${(e as Error).stack ?? e}`);

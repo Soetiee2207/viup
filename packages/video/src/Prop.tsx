@@ -60,11 +60,11 @@ export const TalkingProp: React.FC<Props> = ({icon, size, face, emotion, talk, e
 	const blinking = useBlink(seed);
 	const t = frame / fps;
 	const phase = seed.length * 1.7;
-	const pop = spring({frame: enter, fps, config: {damping: 9, stiffness: 170}});
-	const float = Math.sin(t * 2.4 + phase) * size * 0.025;
-	const wobble = emotion === 'vui' ? Math.sin(t * 6 + phase) * 5 : Math.sin(t * 1.8 + phase) * 2;
-	// Icon có sẵn mặt (con vật) không nhép miệng được -> nhún mạnh hơn khi nói
-	const squash = 1 + talk * (face ? 0.06 : 0.16);
+	const pop = spring({frame: enter, fps, config: {damping: 18, stiffness: 150}});
+	const float = Math.sin(t * 1.6 + phase) * size * 0.015;
+	const wobble = Math.sin(t * 1.2 + phase) * 1.2;
+	// Không có miệng để nhép -> nhún nhẹ theo giọng
+	const squash = 1 + talk * (face ? 0.04 : 0.08);
 	const f = faceFor(icon);
 
 	return (
@@ -73,12 +73,13 @@ export const TalkingProp: React.FC<Props> = ({icon, size, face, emotion, talk, e
 				position: 'relative',
 				width: size,
 				height: size,
-				transform: `translateY(${float}px) rotate(${wobble + (1 - pop) * -25}deg) scale(${pop / squash ** 0.5}, ${pop * squash})`,
+				transform: `translateY(${float + (1 - pop) * 60}px) rotate(${wobble}deg) scale(${(0.85 + 0.15 * pop) / squash ** 0.5}, ${(0.85 + 0.15 * pop) * squash})`,
+				opacity: Math.min(1, pop * 1.5),
 				transformOrigin: '50% 90%',
 				...style,
 			}}
 		>
-			<Img src={staticFile(`icons/${icon}.svg`)} style={{width: size, height: size, display: 'block'}} />
+			<Img src={staticFile(`icons/${icon}.svg`)} style={{width: size, height: size, display: 'block', filter: 'drop-shadow(0 24px 30px rgba(0,0,0,0.45))'}} />
 			{face && (
 				<>
 					<Eye

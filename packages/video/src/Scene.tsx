@@ -7,24 +7,27 @@ import {TalkingProp} from './Prop';
 import {countStep, type Scene as SceneData} from './timeline';
 import type {Emotion} from './types';
 
-const {fontFamily} = loadFont('normal', {weights: ['800'], subsets: ['vietnamese', 'latin']});
+const {fontFamily} = loadFont('normal', {weights: ['700', '800'], subsets: ['vietnamese', 'latin']});
 
 export type CrabConfig = {image: string; face: Face};
 
 // Vùng màn hình 1080×1920: nhãn/hook ở trên (y≈200–380), vật chính ở giữa (y≈400–1150),
 // phụ đề y≈1190–1420, cua nhỏ góc dưới trái. Chừa đáy cho chú thích + nút của Shorts/TikTok.
 
-export const stickerText: React.CSSProperties = {
+// Chữ sạch kiểu phim giải thích: trắng, đổ bóng mềm cho dễ đọc trên nền tối (không viền dày kiểu sticker)
+export const displayText: React.CSSProperties = {
 	fontFamily,
 	fontWeight: 800,
 	color: 'white',
-	WebkitTextStroke: '16px #1b1430',
-	paintOrder: 'stroke fill',
+	textShadow: '0 4px 24px rgba(0,0,0,0.6), 0 2px 4px rgba(0,0,0,0.5)',
 	textAlign: 'center',
-	lineHeight: 1.1,
+	lineHeight: 1.15,
+	letterSpacing: '-0.01em',
 };
-
-const REACTION: Record<Emotion, string | null> = {ngacnhien: 'HẢ?!', vui: '♪', buon: '...', binhthuong: null};
+// Màu nhấn duy nhất (từ đang đọc, số đếm, hook, nhãn)
+export const ACCENT = '#f2b84b';
+// Hoạt ảnh xuất hiện: êm, gần như không nảy
+export const SOFT = {damping: 20, stiffness: 160};
 
 const Crab: React.FC<{
 	crab: CrabConfig;
@@ -42,7 +45,7 @@ const Crab: React.FC<{
 // Cua nhỏ thò ra ở góc, phản ứng theo cảm xúc nhưng không nói
 const CornerCrab: React.FC<{crab: CrabConfig; emotion: Emotion; lf: number; talk?: number}> = ({crab, emotion, lf, talk = 0}) => {
 	const {fps} = useVideoConfig();
-	const peek = spring({frame: lf - 6, fps, config: {damping: 12}});
+	const peek = spring({frame: lf - 6, fps, config: SOFT});
 	return (
 		<Crab
 			crab={crab}
@@ -50,32 +53,29 @@ const CornerCrab: React.FC<{crab: CrabConfig; emotion: Emotion; lf: number; talk
 			emotion={emotion}
 			talk={talk}
 			lf={lf}
-			style={{left: 10, top: 1400, transform: `translateY(${(1 - peek) * 400}px) rotate(8deg)`}}
+			style={{left: 10, top: 1400, transform: `translateY(${(1 - peek) * 400}px)`}}
 		/>
 	);
 };
 
-const Label: React.FC<{text: string; lf: number; at: number; emotion: Emotion}> = ({text, lf, at, emotion}) => {
+// Nhãn phẳng: chữ hoa giãn cách + gạch màu nhấn bên dưới, trượt lên nhẹ
+const Label: React.FC<{text: string; lf: number; at: number}> = ({text, lf, at}) => {
 	const {fps} = useVideoConfig();
-	const s = spring({frame: lf - at, fps, config: {damping: 9, stiffness: 200}});
-	const bg = emotion === 'buon' ? '#5b6bb5' : emotion === 'binhthuong' ? '#e8563a' : '#7b3fe4';
+	const s = spring({frame: lf - at, fps, config: SOFT});
 	return (
-		<div style={{position: 'absolute', top: 200, left: 40, right: 40, display: 'flex', justifyContent: 'center'}}>
+		<div style={{position: 'absolute', top: 220, left: 60, right: 60, display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: s}}>
 			<div
 				style={{
-					...stickerText,
-					fontSize: text.length > 14 ? 74 : 90,
-					background: bg,
-					border: '10px solid #1b1430',
-					borderRadius: 36,
-					padding: '14px 40px',
-					boxShadow: '0 14px 0 #1b1430',
-					transform: `rotate(-3deg) scale(${s})`,
-					WebkitTextStroke: '12px #1b1430',
+					...displayText,
+					fontSize: text.length > 14 ? 66 : 80,
+					textTransform: 'uppercase',
+					letterSpacing: '0.04em',
+					transform: `translateY(${(1 - s) * 30}px)`,
 				}}
 			>
 				{text}
 			</div>
+			<div style={{marginTop: 14, height: 8, width: 160 * s, borderRadius: 4, background: ACCENT}} />
 		</div>
 	);
 };
@@ -88,30 +88,11 @@ const Layout: React.FC<{scene: SceneData; crab: CrabConfig; talk: number; lf: nu
 	const crabTalk = scene.speaker === 'crab' ? talk : 0;
 
 	if (layout === 'crab-closeup') {
-		const reaction = REACTION[emotion];
-		const r = spring({frame: lf - 5, fps, config: {damping: 8, stiffness: 220}});
 		return (
-			<>
-				{/* translate theo % chiều cao ảnh để mắt cua luôn nằm ở y≈640 dù ảnh tỉ lệ nào */}
-				<div style={{position: 'absolute', left: '50%', top: 640, transform: `translate(-50%, -${crab.face.eyeY * 100}%)`}}>
-					<Character image={crab.image} width={1350} face={crab.face} emotion={emotion} talk={crabTalk} lineFrame={lf} />
-				</div>
-				{reaction && (
-					<div
-						style={{
-							...stickerText,
-							position: 'absolute',
-							right: 50,
-							top: 470,
-							fontSize: 150,
-							color: '#ffd43b',
-							transform: `rotate(12deg) scale(${r})`,
-						}}
-					>
-						{reaction}
-					</div>
-				)}
-			</>
+			// translate theo % chiều cao ảnh để mắt cua luôn nằm ở y≈820 (chừa chỗ cho hook 2 dòng) dù ảnh tỉ lệ nào
+			<div style={{position: 'absolute', left: '50%', top: 820, transform: `translate(-50%, -${crab.face.eyeY * 100}%)`}}>
+				<Character image={crab.image} width={1000} face={crab.face} emotion={emotion} talk={crabTalk} lineFrame={lf} />
+			</div>
 		);
 	}
 
@@ -119,7 +100,7 @@ const Layout: React.FC<{scene: SceneData; crab: CrabConfig; talk: number; lf: nu
 		// Cua (trái, dưới) nói chuyện với nhân vật khách (phải, trên). Người đang nói to hơn, nghiêng về phía kia.
 		const guest = props[0];
 		const guestTurn = scene.speaker === 'object';
-		const lean = (on: boolean) => spring({frame: lf, fps, config: {damping: 14}}) * (on ? 1 : 0);
+		const lean = (on: boolean) => spring({frame: lf, fps, config: SOFT}) * (on ? 1 : 0);
 		return (
 			<>
 				<TalkingProp
@@ -154,7 +135,7 @@ const Layout: React.FC<{scene: SceneData; crab: CrabConfig; talk: number; lf: nu
 					emotion={emotion}
 					talk={crabTalk}
 					lf={lf}
-					style={{left: -20, top: 560, transform: 'rotate(-6deg)'}}
+					style={{left: -20, top: 560}}
 				/>
 				<TalkingProp
 					icon={main.icon}
@@ -186,8 +167,8 @@ const Layout: React.FC<{scene: SceneData; crab: CrabConfig; talk: number; lf: nu
 	if (layout === 'versus') {
 		const [a, b] = props;
 		const half = (scene.to - scene.from) / 2;
-		const slide = (delay: number) => spring({frame: lf - delay, fps, config: {damping: 13, stiffness: 160}});
-		const vs = spring({frame: lf - 9, fps, config: {damping: 7, stiffness: 240}});
+		const slide = (delay: number) => spring({frame: lf - delay, fps, config: SOFT});
+		const vs = spring({frame: lf - 9, fps, config: SOFT});
 		return (
 			<>
 				{[a, b].map((p, i) => (
@@ -213,14 +194,16 @@ const Layout: React.FC<{scene: SceneData; crab: CrabConfig; talk: number; lf: nu
 				))}
 				<div
 					style={{
-						...stickerText,
+						...displayText,
 						position: 'absolute',
 						left: 0,
 						right: 0,
-						top: 680,
-						fontSize: 170,
-						color: '#ffd43b',
-						transform: `scale(${vs}) rotate(-8deg)`,
+						top: 720,
+						fontSize: 120,
+						fontWeight: 700,
+						color: ACCENT,
+						opacity: vs,
+						transform: `scale(${0.8 + 0.2 * vs})`,
 					}}
 				>
 					VS
@@ -237,19 +220,21 @@ const Layout: React.FC<{scene: SceneData; crab: CrabConfig; talk: number; lf: nu
 		const cols = n <= 3 ? n : n === 4 ? 2 : 3;
 		const size = n === 1 ? 560 : n <= 3 ? 290 : n === 4 ? 330 : n <= 6 ? 290 : 250;
 		const shown = Math.max(0, Math.min(n, Math.floor((lf - 4) / step) + 1));
-		const numPop = spring({frame: lf - 4 - (shown - 1) * step, fps, config: {damping: 8, stiffness: 260}});
+		const numPop = spring({frame: lf - 4 - (shown - 1) * step, fps, config: SOFT});
 		return (
 			<>
 				<div
 					style={{
-						...stickerText,
+						...displayText,
 						position: 'absolute',
 						left: 0,
 						right: 0,
-						top: scene.label ? 390 : 300,
-						fontSize: 240,
-						color: '#ffd43b',
-						transform: `scale(${shown > 0 ? 0.7 + 0.3 * numPop : 0})`,
+						top: scene.label ? 400 : 300,
+						fontSize: 220,
+						color: ACCENT,
+						fontVariantNumeric: 'tabular-nums',
+						opacity: shown > 0 ? 1 : 0,
+						transform: `scale(${0.9 + 0.1 * numPop})`,
 					}}
 				>
 					{shown}
@@ -325,16 +310,14 @@ export const Scene: React.FC<{scene: SceneData; crab: CrabConfig; talk: number}>
 	const lf = frame - scene.from;
 	const len = Math.max(1, scene.to - scene.from);
 
-	const punch = 1 - spring({frame: lf, fps, config: {damping: 14, stiffness: 220}});
+	const punch = 1 - spring({frame: lf, fps, config: SOFT});
 	const ken = interpolate(lf, [0, len], [0, 0.05], {extrapolateRight: 'clamp'});
-	const scale = 1.08 + ken + punch * (scene.firstInLine ? 0.06 : 0.12);
-	// Lắc khi ngạc nhiên, và khi nhãn đập vào màn hình
-	const shakeAt = scene.emotion === 'ngacnhien' ? 0 : scene.label ? scene.labelAt : -1;
-	const sl = lf - shakeAt;
-	const amp = shakeAt >= 0 && sl >= 0 && sl < 14 ? 24 * (1 - sl / 14) : 0;
+	const scale = 1.06 + ken + punch * 0.04;
+	// Rung rất nhẹ lúc đầu câu ngạc nhiên (không lắc mạnh kiểu hoạt hình)
+	const amp = scene.emotion === 'ngacnhien' && scene.firstInLine && lf < 10 ? 6 * (1 - lf / 10) : 0;
 	const dx = (random(`shx${frame}`) - 0.5) * 2 * amp;
 	const dy = (random(`shy${frame}`) - 0.5) * 2 * amp;
-	const tilt = Math.sin(frame / 45 + scene.index) * 0.6;
+	const tilt = Math.sin(frame / 60 + scene.index) * 0.3;
 
 	return (
 		<AbsoluteFill style={{overflow: 'hidden'}}>
@@ -342,7 +325,7 @@ export const Scene: React.FC<{scene: SceneData; crab: CrabConfig; talk: number}>
 				<Background kind={scene.bg} emotion={scene.emotion} seed={scene.index} />
 				<Layout scene={scene} crab={crab} talk={talk} lf={lf} />
 			</AbsoluteFill>
-			{scene.label && <Label text={scene.label} lf={lf} at={scene.labelAt} emotion={scene.emotion} />}
+			{scene.label && <Label text={scene.label} lf={lf} at={scene.labelAt} />}
 		</AbsoluteFill>
 	);
 };

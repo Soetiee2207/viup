@@ -39,6 +39,7 @@ import edge_tts
 FPS = 30
 SAMPLE_RATE = 24000
 GAP_SECONDS = 0.25
+RETRY_WAITS = [1, 2, 4, 8, 16, 30, 30, 30]  # giây chờ giữa các lần gọi edge-tts
 EMOTIONS = {"vui", "buon", "ngacnhien", "binhthuong"}
 # Giọng nhân vật khách (spec.guest.voice) cho câu có "speaker": "guest": (giọng, tốc độ, cao độ)
 GUEST_VOICES = {
@@ -128,8 +129,8 @@ def align_words(text: str, boundaries: list[dict], offset: float, end: float) ->
 async def tts_to_pcm(text: str, voice: str, rate: str, tmp: Path, pitch: str = "+0Hz") -> tuple[bytes, list[dict]]:
     """Trả về (PCM, danh sách WordBoundary {text, start, duration} tính bằng giây)."""
     mp3 = tmp / "line.mp3"
-    # Dịch vụ edge-tts thỉnh thoảng trả về rỗng ngẫu nhiên -> thử lại vài lần
-    for attempt in range(1, 6):
+    # Dịch vụ edge-tts thỉnh thoảng trả về rỗng theo đợt -> thử lại giãn dần, tổng chờ tối đa ~2 phút
+    for attempt in range(1, len(RETRY_WAITS) + 2):
         try:
             words = []
             with open(mp3, "wb") as f:
@@ -141,10 +142,10 @@ async def tts_to_pcm(text: str, voice: str, rate: str, tmp: Path, pitch: str = "
                         words.append({"text": chunk["text"], "start": chunk["offset"] / 1e7, "duration": chunk["duration"] / 1e7})
             break
         except edge_tts.exceptions.NoAudioReceived:
-            if attempt == 5:
+            if attempt > len(RETRY_WAITS):
                 raise
             print(f"   lỗi tạm thời, thử lại ({attempt})...")
-            await asyncio.sleep(attempt)
+            await asyncio.sleep(RETRY_WAITS[attempt - 1])
     pcm = subprocess.run(
         ["ffmpeg", "-v", "error", "-i", str(mp3), "-f", "s16le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-"],
         check=True,

@@ -4,6 +4,7 @@ import {existsSync, readFileSync, statSync, writeFileSync, createReadStream} fro
 import {createServer} from 'node:http';
 import {Readable} from 'node:stream';
 import {secretsPath, type StatItem} from '@viup/core';
+import {authTimeout, statusFromError, type AuthStatus} from './auth.ts';
 
 const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'];
 const CLIENT_FILE = () => secretsPath('youtube_client.json');
@@ -48,8 +49,10 @@ export const youtubeAuth = async () => {
 			res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
 			res.end(ok ? '<h2>viup: đăng nhập YouTube thành công, có thể đóng tab này.</h2>' : `<h2>Lỗi: ${error ?? 'state không khớp'}</h2>`);
 			server.close();
+			clearTimeout(timer);
 			ok ? resolve({code: got, redirectUri}) : reject(new Error(`Đăng nhập thất bại: ${error ?? 'state không khớp'}`));
 		});
+		const timer = authTimeout(reject, () => server.close());
 		let redirectUri = '';
 		server.listen(0, '127.0.0.1', () => {
 			const {port} = server.address() as {port: number};
@@ -89,6 +92,16 @@ const accessToken = async () => {
 	const t = await requestToken(loadClient(), {grant_type: 'refresh_token', refresh_token: token.refresh_token});
 	saveToken({...token, access_token: t.access_token, expires_at: Date.now() + t.expires_in * 1000});
 	return t.access_token;
+};
+
+// Thử lấy access token (tự làm mới nếu cần): lỗi invalid_grant = refresh token đã hết hạn/bị thu hồi
+export const youtubeStatus = async (): Promise<AuthStatus> => {
+	try {
+		await accessToken();
+		return {ok: true, message: 'Đã kết nối'};
+	} catch (e) {
+		return statusFromError(e);
+	}
 };
 
 export type YoutubeUpload = {

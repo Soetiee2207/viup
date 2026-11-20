@@ -3,7 +3,7 @@ import {AbsoluteFill} from 'remotion';
 import {Background} from './Background';
 import {Character} from './Character';
 import {TalkingProp} from './Prop';
-import {stickerText, type CrabConfig} from './Scene';
+import {ACCENT, displayText, type CrabConfig} from './Scene';
 import {hasOwnFace} from './timeline';
 import type {Guest} from './types';
 
@@ -19,25 +19,23 @@ export const coverText = (title: string) =>
 // Lưới hồ sơ TikTok cắt ảnh còn ~3:4 ở giữa (bỏ ~240px trên/dưới) -> chữ và mặt cua nằm trong y≈260–1680.
 export const Cover: React.FC<{title: string; crab: CrabConfig; guest?: Guest | null}> = ({title, crab, guest}) => {
 	const text = coverText(title);
-	const fontSize = text.length > 50 ? 112 : text.length > 32 ? 128 : 148;
+	const fontSize = text.length > 50 ? 92 : text.length > 36 ? 104 : text.length > 24 ? 120 : 140;
 	return (
 		<AbsoluteFill>
-			<Background kind="burst" emotion="ngacnhien" seed={7} />
+			<Background kind="burst" emotion="binhthuong" seed={7} />
 			<div
 				style={{
-					...stickerText,
+					...displayText,
 					position: 'absolute',
 					top: 270,
-					left: 50,
-					right: 50,
+					left: 60,
+					right: 60,
 					fontSize,
-					color: '#ffd43b',
-					WebkitTextStroke: '22px #1b1430',
 					textTransform: 'uppercase',
-					transform: 'rotate(-3deg)',
 				}}
 			>
 				{text}
+				<div style={{margin: '24px auto 0', height: 12, width: 220, borderRadius: 6, background: ACCENT}} />
 			</div>
 			{guest && (
 				<TalkingProp
@@ -48,10 +46,10 @@ export const Cover: React.FC<{title: string; crab: CrabConfig; guest?: Guest | n
 					talk={0}
 					enter={30}
 					seed="guest"
-					style={{position: 'absolute', left: 560, top: 880, transform: 'rotate(8deg)'}}
+					style={{position: 'absolute', left: 560, top: 940}}
 				/>
 			)}
-			<div style={{position: 'absolute', left: guest ? -20 : 90, top: 900}}>
+			<div style={{position: 'absolute', left: guest ? -20 : 90, top: 960}}>
 				<Character image={crab.image} width={900} face={crab.face} emotion="ngacnhien" talk={0} lineFrame={30} />
 			</div>
 		</AbsoluteFill>

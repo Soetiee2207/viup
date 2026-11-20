@@ -1,12 +1,13 @@
 'use server';
 // Các nút bấm trên giao diện. App chỉ nghe ở 127.0.0.1 (máy của bạn) nên không cần đăng nhập.
-import {spawn} from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {eq} from 'drizzle-orm';
 import {revalidatePath} from 'next/cache';
 import {ensureDefaultChannel, schema, writePublishSettings} from '@viup/core';
+import {AUTH_PLATFORMS, type AuthPlatform} from '@/lib/auth';
 import {getDb} from '@/lib/db';
 import {isRunning, PLATFORMS, readPosted, root, safeVideoPath, writePosted, type Platform} from '@/lib/viup';
 
@@ -99,4 +100,11 @@ export async function refreshStatsNow() {
 	runDetached('packages/publish/src/cli.ts', ['stats']);
 	await new Promise((r) => setTimeout(r, 4000));
 	revalidatePath('/stats');
+}
+
+// Mở trình duyệt đăng nhập lại (token hết hạn). Tắt lần đăng nhập cũ còn treo trước, vì nó giữ cổng nhận kết quả
+export async function relogin(platform: AuthPlatform) {
+	if (!AUTH_PLATFORMS.includes(platform)) return;
+	spawnSync('pkill', ['-f', `cli.ts ${platform}:auth`]);
+	runDetached('packages/publish/src/cli.ts', [`${platform}:auth`]);
 }

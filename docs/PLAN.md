@@ -96,7 +96,7 @@ viup/
 2. **Đồ vật biết nói (anthropomorphic props):** gắn mắt và miệng lên icon, tái sử dụng `Eye` và `Mouth` trong `Character.tsx`. Cần bảng toạ độ mặt cho từng icon thường dùng (mặc định: giữa icon, hơi cao). Đồ vật chính của cảnh nhép miệng khi là "người nói", chớp mắt, đổi biểu cảm theo `emotion`.
 3. **Nền động theo cảm xúc:** `burst` (tia sáng xoay, khi ngạc nhiên hoặc vui), `speedlines` (nhấn mạnh), `bokeh` (bình thường), `gloom` (buồn, tối màu, mưa nhẹ). Màu theo bảng màu của từng cảm xúc.
 4. **Máy quay:** zoom chậm liên tục (Ken Burns), zoom-punch đầu beat, lắc (shake) khi `ngacnhien` hoặc có nhấn mạnh, và cận mặt cua khi phản ứng.
-5. **Cua tham gia trong cảnh, không đứng cố định:** các kiểu bố cục `crab-presents` (cua bên cạnh đồ vật), `crab-closeup` (cận mặt cua phản ứng "Hả?!", cỡ to), `object-hero` (đồ vật chiếm màn hình, cua nhỏ ở góc), `versus` (2 đồ vật đối đầu), `count` (đếm số lượng, số chạy lên).
+5. **Cua tham gia trong cảnh, không đứng cố định:** các kiểu bố cục `crab-presents` (cua bên cạnh đồ vật), `crab-closeup` (cận mặt cua phản ứng), `object-hero` (đồ vật chiếm màn hình, cua nhỏ ở góc), `versus` (2 đồ vật đối đầu), `count` (đếm số lượng, số chạy lên).
 6. **Hiệu ứng âm thanh tự tổng hợp** (`tools/music/make_sfx.py`): whoosh (chuyển cảnh), pop (icon xuất hiện), boing (nhảy), ding (nhãn), record-scratch (bất ngờ). Đặt theo sự kiện trong timeline, cũng được duck nhẹ.
 7. **Hook 2 giây đầu:** tiêu đề to kiểu "Bạn có biết…" + câu hỏi, đập vào màn hình, cua cận mặt.
 8. **Phụ đề khớp từng từ** bằng WordBoundary của edge-tts (thay cho ước lượng theo số ký tự). Đưa mốc thời gian từng từ vào manifest.
