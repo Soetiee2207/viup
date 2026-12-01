@@ -8,6 +8,7 @@
 """
 
 import argparse
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -137,7 +138,26 @@ def main() -> None:
         input=pcm,
         check=True,
     )
-    print(f"Xong ({args.mood}): {args.out} ({total:.1f}s)")
+    beats = [round(i * beat, 5) for i in range(args.bars * 4)]
+    downbeats = [round(bar * 4 * beat, 5) for bar in range(args.bars)]
+    beats_path = args.out.with_suffix(".beats.json")
+    beats_path.write_text(
+        json.dumps(
+            {
+                "mood": args.mood,
+                "bpm": bpm,
+                "beatSec": round(beat, 5),
+                "barSec": round(4 * beat, 5),
+                "loopDurationSec": round(total, 5),
+                "beats": beats,
+                "downbeats": downbeats,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    print(f"Xong ({args.mood}): {args.out} ({total:.1f}s) + {beats_path.name}")
 
 
 if __name__ == "__main__":

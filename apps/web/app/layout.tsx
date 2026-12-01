@@ -32,6 +32,7 @@ export default async function RootLayout({children}: {children: React.ReactNode}
 	const studio = readStudioSettings();
 	const totalAgyCalls = usage.reduce((sum, u) => sum + Number(u.n), 0);
 	const tiktokOk = auth.tiktok.ok;
+	const youtubeOk = auth.youtube.ok;
 
 	return (
 		<html lang="vi" className="dark" suppressHydrationWarning>
@@ -67,17 +68,29 @@ export default async function RootLayout({children}: {children: React.ReactNode}
 								<ActivityCenter />
 							</div>
 
-							<div className="flex items-center gap-2">
+							<div className="flex flex-wrap items-center gap-2">
 								{tiktokOk ? (
 									<span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300">
 										<CheckCircle2 className="h-3.5 w-3.5" />
-										<span>TikTok OAuth sẵn sàng</span>
+										<span>TikTok sẵn sàng</span>
 									</span>
 								) : (
 									<div className="flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-200">
 										<AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-										<span>Chưa đăng nhập TikTok</span>
-										<ReloginButton platform="tiktok" label="Đăng nhập" compact />
+										<span>TikTok</span>
+										<ReloginButton platform="tiktok" label="Kết nối" compact />
+									</div>
+								)}
+
+								{youtubeOk ? (
+									<span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300">
+										<CheckCircle2 className="h-3.5 w-3.5" />
+										<span>YouTube sẵn sàng</span>
+									</span>
+								) : (
+									<div className="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/90 px-3 py-1 text-xs text-slate-300">
+										<span>YouTube</span>
+										<ReloginButton platform="youtube" label="Kết nối" compact />
 									</div>
 								)}
 							</div>

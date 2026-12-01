@@ -33,6 +33,7 @@ if (command === 'search') {
 		for (const b of line.beats ?? []) {
 			for (const p of b.props ?? []) add(p.icon);
 			for (const c of b.visualData?.cards ?? []) add(c.icon);
+			for (const f of b.visualData?.flowSteps ?? []) add(f.icon);
 			add(b.visualData?.compare?.leftIcon);
 			add(b.visualData?.compare?.rightIcon);
 		}

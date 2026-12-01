@@ -1,5 +1,6 @@
 export * from './agy.ts';
 export * from './captions.ts';
+export * from './director.ts';
 export * from './formats.ts';
 export * from './ideas.ts';
 export * from './pipeline.ts';
@@ -7,4 +8,5 @@ export * from './qa.ts';
 export * from './source.ts';
 export * from './trends.ts';
 export * from './validate.ts';
+export * from './visual-qa.ts';
 export * from './write.ts';

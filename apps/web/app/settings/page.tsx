@@ -23,6 +23,27 @@ const readTikTokClientInfo = () => {
 	}
 };
 
+const readYoutubeClientInfo = () => {
+	const file = secretsPath('youtube_client.json');
+	if (!existsSync(file)) return {hasClientConfig: false, clientIdMasked: ''};
+	try {
+		const raw = JSON.parse(readFileSync(file, 'utf8')) as {
+			installed?: {client_id?: string; client_secret?: string};
+			web?: {client_id?: string; client_secret?: string};
+			client_id?: string;
+			client_secret?: string;
+		};
+		const c = raw.installed ?? raw.web ?? raw;
+		const id = c.client_id?.trim() ?? '';
+		const secret = c.client_secret?.trim() ?? '';
+		const valid = Boolean(id && secret);
+		const masked = id.length > 10 ? `${id.slice(0, 6)}••••${id.slice(-8)}` : id;
+		return {hasClientConfig: valid, clientIdMasked: valid ? masked : ''};
+	} catch {
+		return {hasClientConfig: false, clientIdMasked: ''};
+	}
+};
+
 export default async function SettingsPage() {
 	const db = await getDb();
 	await ensureDefaultChannel(db);
@@ -41,8 +62,7 @@ export default async function SettingsPage() {
 		}
 	}
 
-	const tiktokStatus = (await allAuthStatus()).tiktok;
-	const tiktokClient = readTikTokClientInfo();
+	const auth = await allAuthStatus();
 
 	return (
 		<SettingsClient
@@ -52,13 +72,15 @@ export default async function SettingsPage() {
 				videosPerDay: channel.videosPerDay,
 				formats: channel.formats,
 			}}
-			initialDraftTiktok={pub.tiktok}
+			initialPublish={pub}
 			models={baseModels}
 			vieneuVoices={VIENEU_VOICES}
 			edgeVoices={EDGE_VOICES}
 			initialSamples={listVoiceSamples()}
-			tiktokStatus={tiktokStatus}
-			initialTiktokClient={tiktokClient}
+			tiktokStatus={auth.tiktok}
+			initialTiktokClient={readTikTokClientInfo()}
+			youtubeStatus={auth.youtube}
+			initialYoutubeClient={readYoutubeClientInfo()}
 		/>
 	);
 }

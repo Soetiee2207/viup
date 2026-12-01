@@ -16,6 +16,7 @@ const {values, positionals} = parseArgs({
 	options: {
 		out: {type: 'string', default: 'out/short.mp4'},
 		stills: {type: 'boolean', default: false},
+		'safe-zone-guide': {type: 'boolean', default: false},
 		frames: {type: 'string'},
 		'voice-only': {type: 'boolean', default: false},
 		'force-voice': {type: 'boolean', default: false},
@@ -29,7 +30,24 @@ const {values, positionals} = parseArgs({
 });
 
 const spec = positionals[0] ?? 'spec.json';
-const SFX = ['whoosh', 'pop', 'boing', 'ding', 'scratch', 'vine-boom', 'riser', 'glitch', 'typing', 'record-scratch'];
+const SFX = [
+	'whoosh',
+	'whoosh-soft',
+	'pop',
+	'boing',
+	'ding',
+	'scratch',
+	'vine-boom',
+	'sub-drop',
+	'riser',
+	'glitch',
+	'typing',
+	'record-scratch',
+	'shutter',
+	'tick',
+	'radar-ping',
+	'paper-slide',
+];
 const DEFAULT_MOOD = 'mystery';
 
 const findBin = (name: string, extraDirs: string[]): string => {
@@ -140,6 +158,9 @@ const patchable = () => {
 		hook: rest.hook ?? null,
 		mood: rest.mood ?? null,
 		music: rest.music ?? null,
+		stylePack: rest.stylePack ?? null,
+		captionPreset: rest.captionPreset ?? null,
+		beatSync: rest.beatSync ?? null,
 		guest: rest.guest ?? null,
 		source: {...old.source, sha1},
 		lines: old.lines.map((l, i) => ({
@@ -158,27 +179,44 @@ if (fresh && !values['force-voice']) console.log('Giọng đọc đã khớp spe
 else if (!values['force-voice'] && patchable()) console.log('Lời thoại không đổi, chỉ cập nhật beat/hình trong manifest');
 else runTts(spec);
 
-{
+if (spec.endsWith('.json')) {
+	const rawSpec = JSON.parse(readFileSync(spec, 'utf8'));
 	const m = readManifest();
-	const title = spec.endsWith('.json') ? (JSON.parse(readFileSync(spec, 'utf8')).title ?? null) : null;
-	if (m.title !== title) writeFileSync('public/manifest.json', JSON.stringify({...m, title}));
+	const updated: ManifestWithSource = {
+		...m,
+		title: rawSpec.title ?? null,
+		stylePack: rawSpec.stylePack ?? null,
+		captionPreset: rawSpec.captionPreset ?? null,
+		beatSync: rawSpec.beatSync ?? null,
+	};
+	writeFileSync('public/manifest.json', JSON.stringify(updated));
 }
 
 // 2. Icon minh hoạ
 run('node', ['scripts/icons.ts', 'sync']);
 if (values['voice-only']) process.exit(0);
 
-// 3. SFX + nhạc nền theo mood
+// 3. SFX + nhạc nền theo mood + nạp beatGrid (*.beats.json)
 if (SFX.some((s) => !existsSync(`public/sfx/${s}.mp3`))) runMusicTool('../../tools/music/make_sfx.py', ['public/sfx']);
-const manifest = readManifest();
+let manifest = readManifest();
 const mood = manifest.mood ?? DEFAULT_MOOD;
 const music = manifest.music ?? `music/${mood}.mp3`;
+const beatsFile = `public/${music.replace(/\.mp3$/i, '.beats.json')}`;
 if (!existsSync(`public/${music}`)) {
 	if (manifest.music) {
 		console.error(`Không thấy nhạc nền public/${music}`);
 		process.exit(1);
 	}
 	runMusicTool('../../tools/music/make_loop.py', [`public/${music}`, '--mood', mood, '--seed', '1']);
+} else if (!manifest.music && !existsSync(beatsFile)) {
+	runMusicTool('../../tools/music/make_loop.py', [`public/${music}`, '--mood', mood, '--seed', '1']);
+}
+if (existsSync(beatsFile)) {
+	try {
+		const beatGrid = JSON.parse(readFileSync(beatsFile, 'utf8'));
+		manifest = {...manifest, beatGrid};
+		writeFileSync('public/manifest.json', JSON.stringify(manifest));
+	} catch {}
 }
 
 // 4. Render MP4 (GPU ANGLE rasterizer + NVENC TikTok optimal encode, fallback libx264)
@@ -227,7 +265,8 @@ if (!values.stills) {
 const {bundle} = await import('@remotion/bundler');
 const {renderStill, selectComposition} = await import('@remotion/renderer');
 const serveUrl = await bundle({entryPoint: 'src/index.ts'});
-const composition = await selectComposition({serveUrl, id: 'Short'});
+const stillInputProps = {showSafeZone: values['safe-zone-guide']};
+const composition = await selectComposition({serveUrl, id: 'Short', inputProps: stillInputProps});
 const {scenes} = buildTimeline(manifest, composition.durationInFrames);
 const frames = values.frames
 	? values.frames.split(',').map(Number)
@@ -236,7 +275,13 @@ rmSync('out/stills', {recursive: true, force: true});
 mkdirSync('out/stills', {recursive: true});
 for (const [k, frame] of frames.entries()) {
 	const output = `out/stills/s${String(k).padStart(2, '0')}.png`;
-	await renderStill({composition, serveUrl, frame, output, inputProps: composition.props});
+	await renderStill({
+		composition,
+		serveUrl,
+		frame,
+		output,
+		inputProps: {...composition.props, ...stillInputProps},
+	});
 	const s = scenes.findLast((x) => x.from <= frame);
 	console.log(`${output} (f${frame})  ${s ? `cảnh ${s.index}: ${s.scene} / ${s.pose} / "${s.words.map((w) => w.text).join(' ')}"` : ''}`);
 }

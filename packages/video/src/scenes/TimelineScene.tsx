@@ -1,5 +1,6 @@
 import React from 'react';
 import {easeAt, staggerAt} from '../motion/presets';
+import {GlassCard} from '../primitives';
 import {ACCENT, CornerHost, CYAN, FONT, StampBadge, type SceneComponentProps} from './shared';
 
 export const TimelineScene: React.FC<SceneComponentProps> = ({scene, talk, mouthState, lf}) => {
@@ -11,19 +12,19 @@ export const TimelineScene: React.FC<SceneComponentProps> = ({scene, talk, mouth
 				{title: 'HIỆN TẠI', note: 'Sự thật được hé lộ'},
 			];
 	const rail = easeAt(lf, 0, 16, 'smoothOut');
+	const cueFrames = scene.cueFrames;
 
 	return (
 		<>
-			<div
+			<GlassCard
+				mood={scene.mood}
+				accentColor={CYAN}
 				style={{
 					position: 'absolute',
 					left: 70,
 					top: 250,
 					width: 940,
 					height: 720,
-					borderRadius: 32,
-					background: 'rgba(15, 23, 42, 0.82)',
-					border: '2px solid rgba(148,163,184,0.24)',
 					padding: '44px 48px',
 				}}
 			>
@@ -41,7 +42,8 @@ export const TimelineScene: React.FC<SceneComponentProps> = ({scene, talk, mouth
 				/>
 				<div style={{display: 'flex', flexDirection: 'column', gap: 36, marginLeft: 70}}>
 					{items.map((item, i) => {
-						const p = staggerAt(lf, i, 3, 5, 10, 'elasticPop');
+						const startF = cueFrames?.[i];
+						const p = startF !== undefined ? easeAt(lf, startF, 9, 'elasticPop') : staggerAt(lf, i, 3, 5, 10, 'elasticPop');
 						return (
 							<div
 								key={i}
@@ -75,7 +77,7 @@ export const TimelineScene: React.FC<SceneComponentProps> = ({scene, talk, mouth
 						);
 					})}
 				</div>
-			</div>
+			</GlassCard>
 			<StampBadge text={scene.visualData?.badge || scene.label || 'DÒNG THỜI GIAN'} color={ACCENT} lf={lf} top={145} />
 			<CornerHost scene={scene} talk={talk} mouthState={mouthState} lf={lf} pose="point" size={290} left={20} top={865} />
 		</>

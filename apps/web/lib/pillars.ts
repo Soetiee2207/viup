@@ -1,6 +1,8 @@
 // Client-safe constants and types shared across Client and Server components.
 
-export type Platform = 'tiktok';
+export const PLATFORMS = ['tiktok', 'youtube'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export const PLATFORM_LABEL: Record<Platform, string> = {tiktok: 'TikTok', youtube: 'YouTube Shorts'};
 
 export const PILLARS = [
 	{id: 'weird-mystery', label: 'Bí ẩn đời thực'},

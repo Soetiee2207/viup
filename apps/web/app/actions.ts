@@ -99,9 +99,17 @@ export async function rejectIdea(id: number) {
 	revalidatePath('/ideas');
 }
 
-export async function pushDraftsNow(day: string) {
+export async function pushDraftsNow(day: string, platform: 'all' | 'tiktok' | 'youtube' = 'all') {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
-	await runTrackedScript('drafts', `Đẩy Nháp TikTok (${day})`, 'packages/publish/src/cli.ts', ['drafts', day], '/videos');
+	const label =
+		platform === 'youtube' ? 'Upload YouTube Shorts' : platform === 'tiktok' ? 'Đẩy Nháp TikTok' : 'Đẩy TikTok & YouTube';
+	await runTrackedScript(
+		'drafts',
+		`${label} (${day})`,
+		'packages/publish/src/cli.ts',
+		['drafts', day, '--platform', platform],
+		'/videos',
+	);
 }
 
 export async function refreshStatsNow() {

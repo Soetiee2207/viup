@@ -6,6 +6,8 @@ import {
 	CheckCircle2,
 	ChevronDown,
 	ChevronUp,
+	Clapperboard,
+	Eye,
 	Film,
 	Image as ImageIcon,
 	Loader2,
@@ -20,9 +22,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import {useEffect, useState} from 'react';
+import type {ShotRecipe} from '@viup/video/recipes';
 import type {
 	Beat,
 	Camera,
+	CaptionPreset,
 	Emotion,
 	Mood,
 	Pose,
@@ -33,11 +37,25 @@ import type {
 	VideoSpec,
 } from '@viup/video/types';
 import {PillarBadge} from '@/components/PillarBadge';
+import {RecipeGalleryModal} from '@/components/RecipeGalleryModal';
 
 const MOODS: Mood[] = ['mystery', 'curious', 'eerie', 'funny', 'mindblown'];
+const CAPTION_PRESETS: CaptionPreset[] = ['neon-pop', 'box-highlight', 'mystery-glow', 'comic-slam'];
 const EMOTIONS: Emotion[] = ['binhthuong', 'ngacnhien', 'nghingo', 'hoanghot', 'vui', 'buon'];
 const POSES: Pose[] = ['idle', 'point', 'think', 'shock', 'shrug', 'whisper', 'mindblown', 'hold-prop'];
-const CAMERAS: Camera[] = ['wide', 'closeup', 'pan-left', 'pan-right', 'zoom-punch', 'shake'];
+const CAMERAS: Camera[] = [
+	'wide',
+	'closeup',
+	'pan-left',
+	'pan-right',
+	'zoom-punch',
+	'shake',
+	'dolly-in',
+	'dolly-out',
+	'dutch-tilt',
+	'whip-push',
+	'handheld-breath',
+];
 const SCENES: SceneArchetype[] = [
 	'hook-slam',
 	'narrator-stage',
@@ -51,19 +69,28 @@ const SCENES: SceneArchetype[] = [
 	'object-spotlight',
 	'mind-blown',
 	'debate-cta',
+	'flow-diagram',
+	'meter-gauge',
+	'spotlight-redact',
 ];
 const SFX_LIST: (Sfx | 'none')[] = [
 	'none',
 	'whoosh',
+	'whoosh-soft',
 	'pop',
 	'boing',
 	'ding',
 	'scratch',
 	'vine-boom',
+	'sub-drop',
 	'riser',
 	'glitch',
 	'typing',
 	'record-scratch',
+	'shutter',
+	'tick',
+	'radar-ping',
+	'paper-slide',
 ];
 
 interface QaResult {
@@ -90,6 +117,17 @@ interface RenderJob {
 	error?: string;
 }
 
+interface VisualQaState {
+	pass: boolean;
+	summary: string;
+	rounds: {
+		round: number;
+		scores: Record<string, number>;
+		findings: {sceneIndex: number; severity: string; issue: string}[];
+		patchesApplied: {lineIndex: number; beatIndex: number; action: string; value?: string}[];
+	}[];
+}
+
 export function StudioEditor({
 	scriptId,
 	format,
@@ -99,6 +137,7 @@ export function StudioEditor({
 	edgeVoices,
 	voiceSamples,
 	musicTracks,
+	stylePacks = [],
 }: {
 	scriptId: number;
 	format: string;
@@ -108,6 +147,7 @@ export function StudioEditor({
 	edgeVoices: {id: string; label: string}[];
 	voiceSamples: {name: string; path: string}[];
 	musicTracks: string[];
+	stylePacks?: {id: string; name: string; mood: Mood; captionPreset: CaptionPreset; beatSync: boolean}[];
 }) {
 	const [spec, setSpec] = useState<VideoSpec>(initialSpec);
 	const [tts, setTts] = useState(defaultTts);
@@ -115,11 +155,15 @@ export function StudioEditor({
 	const [saveMsg, setSaveMsg] = useState('');
 
 	const [expandedBeats, setExpandedBeats] = useState<Record<number, boolean>>({});
+	const [recipeModalLine, setRecipeModalLine] = useState<number | null>(null);
 	const [rewritingIdx, setRewritingIdx] = useState<number | null>(null);
 	const [rewriteHints, setRewriteHints] = useState<Record<number, string>>({});
 
+	const [directBusy, setDirectBusy] = useState(false);
 	const [qaBusy, setQaBusy] = useState(false);
 	const [qaResult, setQaResult] = useState<QaResult | null>(null);
+	const [visualQaBusy, setVisualQaBusy] = useState(false);
+	const [visualQaResult, setVisualQaResult] = useState<VisualQaState | null>(null);
 
 	const [ttsBusy, setTtsBusy] = useState(false);
 	const [ttsAudioUrl, setTtsAudioUrl] = useState('');
@@ -309,6 +353,85 @@ export function StudioEditor({
 		}
 	};
 
+	const handleDirectSpec = async () => {
+		setDirectBusy(true);
+		setSaveMsg('');
+		try {
+			const res = await fetch(`/api/studio/${scriptId}/direct`, {
+				method: 'POST',
+				headers: {'Content-Type': 'application/json'},
+				body: JSON.stringify({spec, stylePackId: spec.stylePack}),
+			});
+			const data = await res.json();
+			if (res.ok && data.ok && data.spec) {
+				setSpec(data.spec);
+				setSaveMsg('Đã đạo diễn lại hình ảnh & Shot Recipes!');
+			} else {
+				setSaveMsg(data.error ?? 'Lỗi Director AI Pass 2.');
+			}
+		} finally {
+			setDirectBusy(false);
+		}
+	};
+
+	const handleVisualQa = async () => {
+		setVisualQaBusy(true);
+		setStillsError('');
+		try {
+			const res = await fetch(`/api/studio/${scriptId}/visual-qa`, {
+				method: 'POST',
+				headers: {'Content-Type': 'application/json'},
+				body: JSON.stringify({spec, tts}),
+			});
+			const data = await res.json();
+			if (!res.ok || !data.ok) {
+				setStillsError(data.error ?? 'Lỗi Visual QA.');
+				return;
+			}
+			if (data.spec) setSpec(data.spec);
+			setVisualQaResult({
+				pass: Boolean(data.pass),
+				summary: data.summary ?? '',
+				rounds: data.rounds ?? [],
+			});
+			setStillsData({frames: data.frames ?? [], sheet: data.sheet ?? null});
+			setSelectedFrame(data.sheet ?? data.frames?.[0] ?? null);
+		} catch (err) {
+			setStillsError(err instanceof Error ? err.message : 'Lỗi kết nối Visual QA.');
+		} finally {
+			setVisualQaBusy(false);
+		}
+	};
+
+	const applyRecipeToLine = (lineIndex: number, recipe: ShotRecipe) => {
+		setSpec((prev) => ({
+			...prev,
+			lines: prev.lines.map((line, i) => {
+				if (i !== lineIndex) return line;
+				const currentBeats: Beat[] =
+					line.beats && line.beats.length > 0 ? line.beats : [{scene: recipe.scene}];
+				const first = currentBeats[0];
+				const nextFirst: Beat = {
+					...first,
+					recipe: recipe.id,
+					scene: recipe.scene,
+					camera: recipe.defaultCamera,
+					transition: recipe.defaultTransition,
+					sfx: recipe.defaultSfx,
+					preCutSfx: recipe.preCutSfx,
+					label: first.label || recipe.sampleLabel,
+					props: first.props?.length ? first.props : recipe.sampleProps,
+					visualData: first.visualData ?? recipe.sampleVisualData,
+				};
+				return {
+					...line,
+					camera: recipe.defaultCamera,
+					beats: [nextFirst, ...currentBeats.slice(1)],
+				};
+			}),
+		}));
+	};
+
 	const handleRenderStills = async () => {
 		setStillsBusy(true);
 		setStillsError('');
@@ -388,6 +511,14 @@ export function StudioEditor({
 					</button>
 					<button
 						type="button"
+						disabled={directBusy}
+						onClick={handleDirectSpec}
+						className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50">
+						{directBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Clapperboard className="h-3.5 w-3.5" />}
+						<span>{directBusy ? 'Đang đạo diễn...' : 'Đạo Diễn AI (Pass 2)'}</span>
+					</button>
+					<button
+						type="button"
 						disabled={qaBusy}
 						onClick={handleQa}
 						className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/15 px-3.5 py-2 text-xs font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/25 disabled:opacity-50">
@@ -453,6 +584,58 @@ export function StudioEditor({
 								</select>
 							</div>
 						</div>
+
+						<div className="grid gap-4 sm:grid-cols-3 pt-1">
+							<div>
+								<label className="mb-1 block text-xs font-semibold text-slate-400">Style Pack (Motion.md)</label>
+								<select
+									value={spec.stylePack ?? ''}
+									onChange={(e) => {
+										const id = e.target.value || undefined;
+										const found = stylePacks.find((s) => s.id === id);
+										setSpec((p) => ({
+											...p,
+											stylePack: id,
+											mood: found?.mood ?? p.mood,
+											captionPreset: found?.captionPreset ?? p.captionPreset,
+											beatSync: found?.beatSync ?? p.beatSync,
+										}));
+									}}
+									className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none">
+									<option value="">Tự động theo chủ đề</option>
+									{stylePacks.map((sp) => (
+										<option key={sp.id} value={sp.id}>
+											{sp.name}
+										</option>
+									))}
+								</select>
+							</div>
+							<div>
+								<label className="mb-1 block text-xs font-semibold text-slate-400">Kiểu Phụ Đề</label>
+								<select
+									value={spec.captionPreset ?? ''}
+									onChange={(e) => setSpec((p) => ({...p, captionPreset: (e.target.value || undefined) as CaptionPreset | undefined}))}
+									className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none">
+									<option value="">Tự động theo Mood</option>
+									{CAPTION_PRESETS.map((cp) => (
+										<option key={cp} value={cp}>
+											{cp}
+										</option>
+									))}
+								</select>
+							</div>
+							<div className="flex items-end">
+								<label className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs text-slate-200">
+									<span>Beat-Synced Cuts</span>
+									<input
+										type="checkbox"
+										checked={spec.beatSync !== false}
+										onChange={(e) => setSpec((p) => ({...p, beatSync: e.target.checked}))}
+										className="h-4 w-4 accent-cyan-400"
+									/>
+								</label>
+							</div>
+						</div>
 					</section>
 
 					{/* Kết quả QA nếu có */}
@@ -509,10 +692,13 @@ export function StudioEditor({
 												<option value="host">Host (2D Rig)</option>
 												<option value="guest">Khách mời</option>
 											</select>
-											{beat0?.scene && (
-												<span className="rounded-full border border-fuchsia-500/30 bg-fuchsia-500/10 px-2 py-0.5 text-[11px] font-medium text-fuchsia-300">
-													{beat0.scene}
-												</span>
+											{(beat0?.recipe || beat0?.scene) && (
+												<button
+													type="button"
+													onClick={() => setRecipeModalLine(idx)}
+													className="rounded-full border border-fuchsia-500/30 bg-fuchsia-500/10 px-2.5 py-0.5 text-[11px] font-medium text-fuchsia-300 hover:bg-fuchsia-500/20">
+													{beat0.recipe ? `${beat0.recipe} · ${beat0.scene ?? ''}` : beat0.scene}
+												</button>
 											)}
 										</div>
 
@@ -604,42 +790,57 @@ export function StudioEditor({
 									</div>
 
 									{isBeatOpen && (
-										<div className="mt-3 grid gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3 sm:grid-cols-3">
-											<div>
-												<label className="mb-1 block text-[11px] text-slate-400">Scene Archetype</label>
-												<select
-													value={beat0?.scene ?? 'narrator-stage'}
-													onChange={(e) => updateFirstBeat(idx, {scene: e.target.value as SceneArchetype})}
-													className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
-													{SCENES.map((s) => (
-														<option key={s} value={s}>
-															{s}
-														</option>
-													))}
-												</select>
+										<div className="mt-3 space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+											<div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
+												<span className="text-[11px] text-slate-400">
+													Recipe:{' '}
+													<strong className="font-mono text-cyan-300">{beat0?.recipe ?? '(chưa gắn recipe)'}</strong>
+												</span>
+												<button
+													type="button"
+													onClick={() => setRecipeModalLine(idx)}
+													className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/25">
+													<Sparkles className="h-3 w-3" />
+													<span>Chọn Shot Recipe</span>
+												</button>
 											</div>
-											<div>
-												<label className="mb-1 block text-[11px] text-slate-400">Hiệu ứng âm thanh (SFX)</label>
-												<select
-													value={beat0?.sfx ?? 'none'}
-													onChange={(e) => updateFirstBeat(idx, {sfx: e.target.value as Sfx | 'none'})}
-													className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
-													{SFX_LIST.map((s) => (
-														<option key={s} value={s}>
-															{s}
-														</option>
-													))}
-												</select>
-											</div>
-											<div>
-												<label className="mb-1 block text-[11px] text-slate-400">Nhãn nổi bật trên hình</label>
-												<input
-													type="text"
-													value={beat0?.label ?? ''}
-													onChange={(e) => updateFirstBeat(idx, {label: e.target.value})}
-													placeholder="VD: BÍ ẨN NÃO BỘ"
-													className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white"
-												/>
+											<div className="grid gap-2 sm:grid-cols-3">
+												<div>
+													<label className="mb-1 block text-[11px] text-slate-400">Scene Archetype</label>
+													<select
+														value={beat0?.scene ?? 'narrator-stage'}
+														onChange={(e) => updateFirstBeat(idx, {scene: e.target.value as SceneArchetype})}
+														className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
+														{SCENES.map((s) => (
+															<option key={s} value={s}>
+																{s}
+															</option>
+														))}
+													</select>
+												</div>
+												<div>
+													<label className="mb-1 block text-[11px] text-slate-400">Hiệu ứng âm thanh (SFX)</label>
+													<select
+														value={beat0?.sfx ?? 'none'}
+														onChange={(e) => updateFirstBeat(idx, {sfx: e.target.value as Sfx | 'none'})}
+														className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
+														{SFX_LIST.map((s) => (
+															<option key={s} value={s}>
+																{s}
+															</option>
+														))}
+													</select>
+												</div>
+												<div>
+													<label className="mb-1 block text-[11px] text-slate-400">Nhãn nổi bật trên hình</label>
+													<input
+														type="text"
+														value={beat0?.label ?? ''}
+														onChange={(e) => updateFirstBeat(idx, {label: e.target.value})}
+														placeholder="VD: BÍ ẨN NÃO BỘ"
+														className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white"
+													/>
+												</div>
 											</div>
 										</div>
 									)}
@@ -747,22 +948,63 @@ export function StudioEditor({
 						{ttsAudioUrl && <audio key={ttsAudioUrl} controls autoPlay src={ttsAudioUrl} className="w-full" />}
 					</section>
 
-					{/* Panel Xem trước Storyboard Stills */}
+					{/* Panel Xem trước Storyboard Stills & Visual QA */}
 					<section className="rounded-2xl border border-slate-800 bg-[#111520] p-5 space-y-4">
-						<div className="flex items-center justify-between">
+						<div className="flex flex-wrap items-center justify-between gap-2">
 							<h2 className="flex items-center gap-2 text-sm font-bold text-white">
 								<ImageIcon className="h-4 w-4 text-cyan-400" />
-								<span>Storyboard 2D (Stills Preview)</span>
+								<span>Storyboard 2D & Visual QA</span>
 							</h2>
-							<button
-								type="button"
-								disabled={stillsBusy}
-								onClick={handleRenderStills}
-								className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50">
-								{stillsBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-								<span>{stillsBusy ? 'Đang chụp Stills...' : 'Xem trước Storyboard'}</span>
-							</button>
+							<div className="flex flex-wrap items-center gap-2">
+								<button
+									type="button"
+									disabled={stillsBusy || visualQaBusy}
+									onClick={handleRenderStills}
+									className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50">
+									{stillsBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+									<span>{stillsBusy ? 'Đang chụp Stills...' : 'Xem trước Storyboard'}</span>
+								</button>
+								<button
+									type="button"
+									disabled={visualQaBusy || stillsBusy}
+									onClick={handleVisualQa}
+									className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50">
+									{visualQaBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}
+									<span>{visualQaBusy ? 'Đang Visual QA...' : 'Visual QA & Tự Sửa'}</span>
+								</button>
+							</div>
 						</div>
+
+						{visualQaResult && (
+							<div
+								className={`rounded-xl border p-3 text-xs ${
+									visualQaResult.pass
+										? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+										: 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+								}`}>
+								<div className="font-bold">{visualQaResult.summary}</div>
+								{visualQaResult.rounds.at(-1)?.scores && (
+									<div className="mt-2 flex flex-wrap gap-1.5">
+										{Object.entries(visualQaResult.rounds.at(-1)!.scores).map(([k, v]) => (
+											<span
+												key={k}
+												className="rounded border border-slate-700 bg-slate-900/80 px-2 py-0.5 font-mono text-[11px] text-slate-200">
+												{k}: {v}/5
+											</span>
+										))}
+									</div>
+								)}
+								{(visualQaResult.rounds.at(-1)?.findings ?? []).length > 0 && (
+									<ul className="mt-2 list-disc space-y-0.5 pl-4 text-slate-200">
+										{visualQaResult.rounds.at(-1)!.findings.slice(0, 5).map((f, i) => (
+											<li key={i}>
+												Cảnh #{f.sceneIndex}: {f.issue}
+											</li>
+										))}
+									</ul>
+								)}
+							</div>
+						)}
 
 						{stillsError && <p className="text-xs text-rose-400">{stillsError}</p>}
 
@@ -872,6 +1114,15 @@ export function StudioEditor({
 					</section>
 				</div>
 			</div>
+
+			<RecipeGalleryModal
+				open={recipeModalLine !== null}
+				currentRecipeId={recipeModalLine !== null ? spec.lines[recipeModalLine]?.beats?.[0]?.recipe : undefined}
+				onClose={() => setRecipeModalLine(null)}
+				onSelect={(recipe) => {
+					if (recipeModalLine !== null) applyRecipeToLine(recipeModalLine, recipe);
+				}}
+			/>
 		</div>
 	);
 }

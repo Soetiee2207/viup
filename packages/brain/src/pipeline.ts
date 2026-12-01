@@ -1,6 +1,7 @@
 // Chủ đề -> kịch bản đã qua QA, lưu vào DB (ideas + scripts).
 import {and, eq} from 'drizzle-orm';
 import {ensureDefaultChannel, schema, type Db} from '@viup/core';
+import {directDraft} from './director.ts';
 import {getFormat} from './formats.ts';
 import {fingerprint} from './ideas.ts';
 import {reviewScript, type QaReport} from './qa.ts';
@@ -24,7 +25,7 @@ const log = (msg: string) => console.log(msg);
 
 export const makeScript = async (
 	db: Db,
-	opts: {topic: string; format?: string; sources?: Source[]},
+	opts: {topic: string; format?: string; sources?: Source[]; stylePack?: string; singlePass?: boolean},
 ): Promise<ScriptResult> => {
 	const format = getFormat(opts.format ?? 'weird-mystery');
 	await ensureDefaultChannel(db);
@@ -66,12 +67,20 @@ export const makeScript = async (
 	const attempts: Attempt[] = [];
 	let feedback: {draft: Draft; problems: string[]} | undefined;
 	for (let i = 1; i <= MAX_ATTEMPTS; i++) {
-		log(`• Viết kịch bản (lần ${i}/${MAX_ATTEMPTS})...`);
-		const draft = await writeScript(db, {topic: opts.topic, format, sources, feedback});
+		log(`• Viết kịch bản Pass 1 (lần ${i}/${MAX_ATTEMPTS})...`);
+		let draft = await writeScript(db, {topic: opts.topic, format, sources, feedback});
 		if (format.sourceMode === 'required' && !draft.covered) {
 			log('  ✗ Nguồn không có thông tin cho chủ đề này — bỏ, không viết lại');
 			attempts.push({draft, check: {errors: ['Nguồn không đủ thông tin cho chủ đề'], warnings: [], words: 0}, qa: null});
 			break;
+		}
+		if (!opts.singlePass) {
+			log(`• Đạo diễn hình ảnh & âm thanh Pass 2 (${opts.stylePack ?? 'tự động theo pillar'})...`);
+			try {
+				draft = await directDraft(db, {topic: opts.topic, format, draft, stylePackId: opts.stylePack});
+			} catch (e) {
+				log(`  ⚠ Pass 2 lỗi, giữ bố cục Pass 1: ${(e as Error).message.slice(0, 120)}`);
+			}
 		}
 		const check = validateSpec(draft.spec);
 		for (const w of check.warnings) log(`  ⚠ ${w}`);

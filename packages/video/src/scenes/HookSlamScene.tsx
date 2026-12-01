@@ -1,7 +1,8 @@
 import React from 'react';
 import {easeAt} from '../motion/presets';
+import {KineticText} from '../primitives';
 import {HumanCharacter} from '../rig';
-import {ACCENT, CORAL, displayText, type SceneComponentProps} from './shared';
+import {ACCENT, CORAL, type SceneComponentProps} from './shared';
 
 export const HookSlamScene: React.FC<SceneComponentProps> = ({scene, talk, mouthState, lf}) => {
 	const slam = easeAt(lf, 0, 10, 'elasticPop');
@@ -26,17 +27,20 @@ export const HookSlamScene: React.FC<SceneComponentProps> = ({scene, talk, mouth
 			{badge && (
 				<div
 					style={{
-						...displayText,
 						position: 'absolute',
-						top: 455,
+						top: 445,
 						left: 80,
 						right: 110,
-						fontSize: 44,
-						color: ACCENT,
-						transform: `translateX(${-glitchShift}px)`,
 					}}
 				>
-					{badge}
+					<KineticText
+						text={badge}
+						lf={lf}
+						startFrame={1}
+						mode={scene.mood === 'mystery' || scene.mood === 'eerie' ? 'type-glitch' : 'slam'}
+						fontSize={44}
+						color={ACCENT}
+					/>
 				</div>
 			)}
 			{/* Nhân vật cận mặt gây chú ý */}

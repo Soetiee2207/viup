@@ -140,17 +140,72 @@ def record_scratch() -> np.ndarray:
     return sig * (1 - t / dur) * 0.9
 
 
+def sub_drop() -> np.ndarray:
+    dur = 1.45
+    t = t_axis(dur)
+    sub = sweep(96, 28, dur, 0.42) * np.exp(-t * 2.1) * (1 - np.exp(-t * 260))
+    air = lowpass(rng.standard_normal(len(t)), 190) * np.exp(-t * 10) * 0.45
+    return np.tanh((sub * 1.35 + air) * 1.4)
+
+
+def shutter() -> np.ndarray:
+    dur = 0.16
+    t = t_axis(dur)
+    click1 = (lowpass(rng.standard_normal(len(t)), 4200) - lowpass(rng.standard_normal(len(t)), 900)) * np.exp(-t * 95)
+    t2 = np.maximum(0.0, t - 0.045)
+    mask2 = (t >= 0.045).astype(float)
+    click2 = sweep(1600, 520, dur, 0.6) * np.exp(-t2 * 110) * mask2 * 0.55
+    return click1 * 1.8 + click2
+
+
+def tick() -> np.ndarray:
+    dur = 0.06
+    t = t_axis(dur)
+    body = sweep(2400, 750, dur, 0.5) * np.exp(-t * 165) * (1 - np.exp(-t * 3200))
+    return body * 0.85
+
+
+def radar_ping() -> np.ndarray:
+    dur = 0.85
+    t = t_axis(dur)
+    ping = np.sin(2 * np.pi * 1320 * t) + 0.3 * np.sin(2 * np.pi * 2640 * t) * np.exp(-t * 8)
+    return ping * np.exp(-t * 4.2) * (1 - np.exp(-t * 1800)) * 0.65
+
+
+def paper_slide() -> np.ndarray:
+    dur = 0.34
+    t = t_axis(dur)
+    noise = rng.standard_normal(len(t))
+    band = lowpass(noise, 3400) - lowpass(noise, 700)
+    env = np.sin(np.pi * (t / dur) ** 0.75) ** 1.5
+    return band * env * 2.6
+
+
+def whoosh_soft() -> np.ndarray:
+    dur = 0.38
+    t = t_axis(dur)
+    env = np.sin(np.pi * t / dur) ** 2
+    cutoff = 240 + 1800 * np.sin(np.pi * t / dur) ** 1.8
+    return lowpass(rng.standard_normal(len(t)), cutoff) * env * 2.2
+
+
 SOUNDS = {
     "whoosh": whoosh,
+    "whoosh-soft": whoosh_soft,
     "pop": pop,
     "boing": boing,
     "ding": ding,
     "scratch": scratch,
     "vine-boom": vine_boom,
+    "sub-drop": sub_drop,
     "riser": riser,
     "glitch": glitch,
     "typing": typing,
     "record-scratch": record_scratch,
+    "shutter": shutter,
+    "tick": tick,
+    "radar-ping": radar_ping,
+    "paper-slide": paper_slide,
 }
 
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import {easeAt, staggerAt} from '../motion/presets';
+import {GlassCard, RedThreadPath} from '../primitives';
 import {CORAL, CornerHost, FONT, IconBadge, StampBadge, type SceneComponentProps} from './shared';
 
 const POSITIONS = [
@@ -16,8 +17,7 @@ export const EvidenceBoardScene: React.FC<SceneComponentProps> = ({scene, talk, 
 				{title: scene.label || 'MANH MỐI #1', note: 'Chi tiết đáng ngờ'},
 				{title: 'CHỨNG CỨ #2', note: 'Chưa thể giải thích'},
 			];
-	const lineProgress = easeAt(lf, 6, 18, 'smoothOut');
-
+	const cueFrames = scene.cueFrames;
 	const twoCards = cards.length <= 2;
 	const cardPositions = twoCards
 		? [
@@ -28,42 +28,37 @@ export const EvidenceBoardScene: React.FC<SceneComponentProps> = ({scene, talk, 
 
 	return (
 		<>
-			{/* Khung bảng điều tra tối */}
-			<div
+			<GlassCard
+				mood={scene.mood}
+				accentColor={CORAL}
 				style={{
 					position: 'absolute',
 					left: 55,
 					top: 235,
 					width: 970,
 					height: twoCards ? 520 : 740,
-					borderRadius: 32,
-					background: 'rgba(15, 23, 42, 0.85)',
-					border: '3px solid rgba(148, 163, 184, 0.28)',
-					boxShadow: '0 24px 60px rgba(0,0,0,0.55)',
 				}}
-			/>
+			>
+				<div />
+			</GlassCard>
 			{/* Dây chỉ đỏ nối giữa các thẻ chứng cứ */}
 			<svg width={1080} height={1050} style={{position: 'absolute', pointerEvents: 'none'}}>
 				{cards.slice(0, -1).map((_, i) => {
 					const a = cardPositions[i];
 					const b = cardPositions[i + 1];
-					const x1 = a.x + 195;
-					const y1 = a.y + 30;
-					const x2 = b.x + 195;
-					const y2 = b.y + 30;
-					const len = Math.hypot(x2 - x1, y2 - y1);
+					const startF = cueFrames?.[i + 1] !== undefined ? Math.max(0, cueFrames[i + 1] - 6) : 5 + i * 4;
 					return (
-						<line
+						<RedThreadPath
 							key={i}
-							x1={x1}
-							y1={y1}
-							x2={x2}
-							y2={y2}
-							stroke={CORAL}
+							x1={a.x + 195}
+							y1={a.y + 30}
+							x2={b.x + 195}
+							y2={b.y + 30}
+							lf={lf}
+							startFrame={startF}
+							durationFrames={12}
+							color={CORAL}
 							strokeWidth={5}
-							strokeDasharray={len}
-							strokeDashoffset={len * (1 - lineProgress)}
-							strokeLinecap="round"
 						/>
 					);
 				})}
@@ -71,7 +66,8 @@ export const EvidenceBoardScene: React.FC<SceneComponentProps> = ({scene, talk, 
 			{/* Các thẻ ghim */}
 			{cards.map((c, i) => {
 				const pos = cardPositions[i];
-				const p = staggerAt(lf, i, 2, 4, 10, 'elasticPop');
+				const startF = cueFrames?.[i];
+				const p = startF !== undefined ? easeAt(lf, startF, 9, 'elasticPop') : staggerAt(lf, i, 2, 4, 10, 'elasticPop');
 				return (
 					<div
 						key={i}

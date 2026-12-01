@@ -1,4 +1,5 @@
 import {AlertTriangle, BarChart3, ExternalLink, RefreshCw} from 'lucide-react';
+import Link from 'next/link';
 import {readStats, type StatItem} from '@viup/core';
 import {refreshStatsNow} from '@/app/actions';
 import {ActionButton} from '@/components/ActionButton';
@@ -48,9 +49,13 @@ const advice = (slots: Group[], mature: number) => {
 	return `Khung ${best.label} đang hiệu quả nhất (${fmt(best.avgViews)} views TB), ${worst.label} thấp nhất (${fmt(worst.avgViews)}). Nên ưu tiên đăng vào ${best.label}${untried.length ? ` và thử thêm ${untried.join(', ')}` : ''}.`;
 };
 
-export default async function StatsPage() {
+export default async function StatsPage({searchParams}: {searchParams: Promise<{platform?: string}>}) {
+	const {platform: picked} = await searchParams;
+	const filter = picked === 'tiktok' || picked === 'youtube' ? picked : 'all';
+
 	const snap = readStats();
-	const items = (snap?.items ?? []).filter((v) => v.platform === 'tiktok');
+	const allItems = snap?.items ?? [];
+	const items = filter === 'all' ? allItems : allItems.filter((v) => v.platform === filter);
 	const mature = items.filter((v) => ageH(v.publishedAt) >= MATURE_H);
 	const slots = groupBy(mature, (v) => slotOf(v.publishedAt).label, SLOTS.map((s) => s.label));
 	const top = [...items].sort((a, b) => b.views - a.views);
@@ -62,19 +67,37 @@ export default async function StatsPage() {
 				<div>
 					<h1 className="flex items-center gap-2 text-2xl font-bold text-white">
 						<BarChart3 className="h-6 w-6 text-cyan-400" />
-						<span>Thống Kê TikTok</span>
+						<span>Thống Kê TikTok & YouTube Shorts</span>
 					</h1>
 					<p className="mt-1 text-xs text-slate-400">
-						{snap ? `Cập nhật lúc ${new Date(snap.fetchedAt).toLocaleString('vi-VN')}` : 'Chưa lấy số liệu từ TikTok lần nào'}
+						{snap ? `Cập nhật lúc ${new Date(snap.fetchedAt).toLocaleString('vi-VN')}` : 'Chưa lấy số liệu lần nào'}
 					</p>
 				</div>
-				<ActionButton
-					action={refreshStatsNow}
-					label="Cập nhật số liệu"
-					busyLabel="Đang đồng bộ..."
-					variant="primary"
-					icon={<RefreshCw className="h-3.5 w-3.5" />}
-				/>
+				<div className="flex flex-wrap items-center gap-2">
+					{(['all', 'tiktok', 'youtube'] as const).map((tab) => (
+						<Link
+							key={tab}
+							href={tab === 'all' ? '/stats' : `/stats?platform=${tab}`}
+							className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+								filter === tab
+									? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
+									: 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+							}`}>
+							{tab === 'all'
+								? `Tất cả (${allItems.length})`
+								: tab === 'tiktok'
+									? `TikTok (${allItems.filter((i) => i.platform === 'tiktok').length})`
+									: `YouTube (${allItems.filter((i) => i.platform === 'youtube').length})`}
+						</Link>
+					))}
+					<ActionButton
+						action={refreshStatsNow}
+						label="Cập nhật số liệu"
+						busyLabel="Đang đồng bộ..."
+						variant="primary"
+						icon={<RefreshCw className="h-3.5 w-3.5" />}
+					/>
+				</div>
 			</div>
 
 			{snap &&
@@ -82,9 +105,11 @@ export default async function StatsPage() {
 					<div key={p} className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200">
 						<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
 						<div>
-							<strong>TikTok chưa lấy được số liệu: </strong>
-							{/scope|permission|unauthorized|access_token/i.test(e)
-								? 'Cần bật quyền video.list cho app TikTok rồi đăng nhập lại (npm run tt:auth).'
+							<strong>{p === 'youtube' ? 'YouTube' : 'TikTok'} chưa lấy được số liệu: </strong>
+							{/scope|permission|unauthorized|access_token|invalid_grant/i.test(e)
+								? p === 'youtube'
+									? 'Token Google OAuth hết hạn hoặc thiếu quyền youtube.readonly — đăng nhập lại ở Cài đặt Studio.'
+									: 'Cần bật quyền video.list cho app TikTok rồi đăng nhập lại ở Cài đặt Studio.'
 								: e}
 						</div>
 					</div>
@@ -92,7 +117,7 @@ export default async function StatsPage() {
 
 			<div className="grid gap-4 sm:grid-cols-3">
 				<div className="rounded-2xl border border-slate-800 bg-[#111520] p-5">
-					<div className="text-xs text-slate-400">Tổng lượt xem ({items.length} video công khai)</div>
+					<div className="text-xs text-slate-400">Tổng lượt xem ({items.length} video)</div>
 					<div className="mt-2 text-3xl font-bold text-white">{fmt(items.reduce((a, v) => a + v.views, 0))}</div>
 				</div>
 				<div className="rounded-2xl border border-slate-800 bg-[#111520] p-5">
@@ -137,12 +162,13 @@ export default async function StatsPage() {
 			<section className="rounded-2xl border border-slate-800 bg-[#111520] p-5">
 				<h2 className="mb-4 text-base font-bold text-white">Chi tiết từng video</h2>
 				{top.length === 0 ? (
-					<p className="text-sm text-slate-400">Chưa có video công khai nào trên TikTok (video nháp không tính).</p>
+					<p className="text-sm text-slate-400">Chưa có video nào được đồng bộ thống kê cho bộ lọc này.</p>
 				) : (
 					<div className="overflow-x-auto">
 						<table className="w-full text-left text-xs">
 							<thead className="border-b border-slate-800 text-slate-400">
 								<tr>
+									<th className="py-2.5 pr-4">Nền tảng</th>
 									<th className="py-2.5 pr-4">Video</th>
 									<th className="py-2.5 pr-4">Đăng lúc</th>
 									<th className="py-2.5 pr-4 text-right">Xem</th>
@@ -154,7 +180,17 @@ export default async function StatsPage() {
 							</thead>
 							<tbody className="divide-y divide-slate-800/70">
 								{top.map((v) => (
-									<tr key={v.id} className="hover:bg-slate-900/50">
+									<tr key={`${v.platform}-${v.id}`} className="hover:bg-slate-900/50">
+										<td className="py-2.5 pr-4">
+											<span
+												className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+													v.platform === 'youtube'
+														? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+														: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
+												}`}>
+												{v.platform === 'youtube' ? 'YouTube' : 'TikTok'}
+											</span>
+										</td>
 										<td className="py-2.5 pr-4">
 											<a
 												href={v.url}

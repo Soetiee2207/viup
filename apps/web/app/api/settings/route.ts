@@ -6,11 +6,13 @@ import {ALLOWED_MODELS, fetchAvailableModels, generateJson} from '@viup/brain';
 import {
 	DEFAULT_FORMATS,
 	ensureDefaultChannel,
+	readPublishSettings,
 	readStudioSettings,
 	schema,
 	voicesRoot,
 	writePublishSettings,
 	writeStudioSettings,
+	type PublishSettings,
 	type StudioSettings,
 } from '@viup/core';
 import {getDb} from '@/lib/db';
@@ -44,6 +46,7 @@ export async function POST(req: Request) {
 			studio?: StudioSettings;
 			channel?: {name: string; videosPerDay: number; formats: Record<string, number>};
 			draftTiktok?: boolean;
+			publish?: Partial<PublishSettings>;
 		};
 		const db = await getDb();
 
@@ -91,10 +94,12 @@ export async function POST(req: Request) {
 				})
 				.where(eq(schema.channels.id, ch.id));
 		}
-		if (typeof body.draftTiktok === 'boolean') {
+		if (body.publish) {
+			writePublishSettings(body.publish);
+		} else if (typeof body.draftTiktok === 'boolean') {
 			writePublishSettings({tiktok: body.draftTiktok});
 		}
-		return NextResponse.json({ok: true, studio: readStudioSettings()});
+		return NextResponse.json({ok: true, studio: readStudioSettings(), publish: readPublishSettings()});
 	} catch (e) {
 		return NextResponse.json({ok: false, error: (e as Error).message}, {status: 500});
 	}

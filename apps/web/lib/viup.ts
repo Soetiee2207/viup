@@ -9,9 +9,9 @@ export const videosDir = join(root, 'videos');
 export const logDir = join(root, 'data', 'logs');
 export const lockFile = join(root, 'data', 'daily.lock');
 
-export const PLATFORMS = ['tiktok'] as const;
+export const PLATFORMS = ['tiktok', 'youtube'] as const;
 export type Platform = (typeof PLATFORMS)[number];
-export const PLATFORM_LABEL: Record<Platform, string> = {tiktok: 'TikTok'};
+export const PLATFORM_LABEL: Record<Platform, string> = {tiktok: 'TikTok', youtube: 'YouTube Shorts'};
 
 export const PILLARS = [
 	{id: 'weird-mystery', label: 'Bí ẩn đời thực'},
@@ -58,6 +58,8 @@ export type VideoItem = {
 	format: string;
 	caption: string;
 	script: string;
+	youtubeTitle: string;
+	youtubeDescription: string;
 	posted: Partial<Record<Platform, boolean>>;
 	uploads: Uploads[string];
 	sizeMb: number;
@@ -82,6 +84,8 @@ export const listVideos = (day: string): VideoItem[] => {
 				format: c.format,
 				caption: c.caption,
 				script: c.script,
+				youtubeTitle: c.youtubeTitle,
+				youtubeDescription: c.youtubeDescription,
 				posted: posted[file] ?? {},
 				uploads: uploads[file] ?? {},
 				sizeMb: statSync(join(dir, file)).size / 1e6,

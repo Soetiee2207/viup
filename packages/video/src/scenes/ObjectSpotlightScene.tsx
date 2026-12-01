@@ -1,10 +1,10 @@
 import React from 'react';
 import {easeAt} from '../motion/presets';
+import {CalloutArrow} from '../primitives';
 import {ACCENT, CornerHost, CYAN, FONT, IconBadge, StampBadge, type SceneComponentProps} from './shared';
 
 export const ObjectSpotlightScene: React.FC<SceneComponentProps> = ({scene, talk, mouthState, lf}) => {
 	const pop = easeAt(lf, 1, 11, 'elasticPop');
-	const arrowDraw = easeAt(lf, 6, 12, 'smoothOut');
 	const main = scene.props[0];
 	const secondary = scene.props[1];
 	const floatY = Math.sin(lf * 0.1) * 10;
@@ -78,19 +78,7 @@ export const ObjectSpotlightScene: React.FC<SceneComponentProps> = ({scene, talk
 				</div>
 			)}
 
-			{/* Mũi tên chú thích vẽ tay */}
-			<svg width={1080} height={900} style={{position: 'absolute', pointerEvents: 'none'}}>
-				<path
-					d="M 250 380 Q 340 310 420 400"
-					fill="none"
-					stroke={ACCENT}
-					strokeWidth={6}
-					strokeLinecap="round"
-					strokeDasharray={240}
-					strokeDashoffset={240 * (1 - arrowDraw)}
-				/>
-				{arrowDraw > 0.7 && <path d="M 404 398 L 424 404 L 420 382" fill="none" stroke={ACCENT} strokeWidth={6} strokeLinecap="round" />}
-			</svg>
+			<CalloutArrow fromX={240} fromY={390} toX={420} toY={440} lf={lf} startFrame={6} color={ACCENT} />
 
 			{scene.visualData?.badge && <StampBadge text={scene.visualData.badge} color={ACCENT} lf={lf} top={155} />}
 			<CornerHost scene={scene} talk={talk} mouthState={mouthState} lf={lf} pose="point" size={310} left={28} top={850} />

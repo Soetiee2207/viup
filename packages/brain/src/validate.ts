@@ -78,6 +78,9 @@ const VALID_SCENES = new Set<SceneArchetype>([
 	'object-spotlight',
 	'mind-blown',
 	'debate-cta',
+	'flow-diagram',
+	'meter-gauge',
+	'spotlight-redact',
 ]);
 
 export type Check = {errors: string[]; warnings: string[]; words: number};
@@ -149,9 +152,25 @@ export const validateSpec = (spec: VideoSpec): Check => {
 					icon: fixIcon(c.icon, `${b} card`, warnings),
 				}));
 			}
+			if (beat.visualData?.flowSteps) {
+				beat.visualData.flowSteps = beat.visualData.flowSteps.map((s) => ({
+					...s,
+					icon: fixIcon(s.icon, `${b} flowStep`, warnings),
+				}));
+			}
 			if (beat.visualData?.compare) {
 				beat.visualData.compare.leftIcon = fixIcon(beat.visualData.compare.leftIcon, `${b} compare-left`, warnings);
 				beat.visualData.compare.rightIcon = fixIcon(beat.visualData.compare.rightIcon, `${b} compare-right`, warnings);
+			}
+			const cueItems = [
+				...(beat.visualData?.cards ?? []).map((c) => c.cueWord),
+				...(beat.visualData?.flowSteps ?? []).map((s) => s.cueWord),
+				...(beat.visualData?.dossier?.lines ?? []).map((l) => l.cueWord),
+				...(beat.visualData?.stat?.bars ?? []).map((x) => x.cueWord),
+				...(beat.visualData?.messages ?? []).map((m) => m.cueWord),
+			].filter((x): x is string => Boolean(x));
+			for (const cw of cueItems) {
+				if (findPhrase(text, cw, 0) < 0) warnings.push(`${b}: cueWord "${cw}" không khớp trong câu thoại`);
 			}
 		});
 

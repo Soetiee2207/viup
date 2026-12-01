@@ -6,6 +6,7 @@ import {
 	ArrowRight,
 	CheckCircle2,
 	Clapperboard,
+	Eye,
 	FileText,
 	Film,
 	Image as ImageIcon,
@@ -16,6 +17,7 @@ import {
 	ScrollText,
 	Sparkles,
 	StopCircle,
+	Wand2,
 	X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -32,6 +34,8 @@ const TYPE_ICON: Record<TaskType, React.ComponentType<{className?: string}>> = {
 	drafts: FileText,
 	stats: Activity,
 	auth: KeyRound,
+	'visual-qa': Eye,
+	direct: Wand2,
 };
 
 export function ActivityCenter() {

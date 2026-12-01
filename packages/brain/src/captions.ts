@@ -65,6 +65,8 @@ export const captionText = (v: {day: string; topic: string; format: string; titl
 	const q = v.hooks.question.replace(/[\s.]+$/, '');
 	const question = q ? `${/[?!]$/.test(q) ? q : `${q}?`} 👇` : DEFAULT_QUESTION[v.format] || '';
 	const social = [...topical, ...niche, '#xuhuong'].slice(0, 6).join(' ');
+	const ytTitle = /#shorts\b/i.test(v.title) ? v.title.slice(0, 100) : `${v.title.slice(0, 92).trim()} #Shorts`;
+	const ytTags = [...topical, ...niche, '#Shorts'].slice(0, 5).join(' ');
 	return `Ngày đăng: ${v.day}
 Chủ đề: ${v.topic}
 Định dạng: ${v.format}
@@ -75,6 +77,12 @@ ${v.title}
 TikTok (caption):
 ${v.title} ${question}
 ${social}
+
+YouTube Shorts (tiêu đề):
+${ytTitle}
+
+YouTube Shorts (mô tả):
+${v.title} ${question} ${ytTags}
 
 Lời thoại:
 ${v.script}${v.about ? `\n\n${v.about}` : ''}

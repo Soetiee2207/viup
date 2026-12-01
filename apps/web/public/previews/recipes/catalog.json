@@ -1,0 +1,549 @@
+{
+  "generatedAt": "2026-12-01T09:57:28.542Z",
+  "recipes": [
+    {
+      "id": "hook-impact-slam",
+      "name": "Hook Đập Chữ Cảnh Báo",
+      "category": "hook",
+      "scene": "hook-slam",
+      "intent": "Mở đầu bằng cảnh báo gắt hoặc nghịch lý gây sốc ngay 0–2s đầu.",
+      "pitfalls": "Badge ≤ 5 từ; tránh chữ dài quá 26 ký tự.",
+      "defaultCamera": "zoom-punch",
+      "defaultTransition": "glitch-cut",
+      "defaultSfx": "vine-boom",
+      "durationSec": [
+        1.4,
+        2.4
+      ],
+      "image": "/previews/recipes/hook-impact-slam.png",
+      "hash": "da905ff98126"
+    },
+    {
+      "id": "hook-whisper-mystery",
+      "name": "Hook Thì Thầm Bí Ẩn",
+      "category": "hook",
+      "scene": "hook-slam",
+      "intent": "Mở đầu bí ẩn kiểu kể chuyện đêm khuya, kéo người xem vào không khí rợn nhẹ.",
+      "pitfalls": "Kết hợp delivery [thì thầm] và mood mystery/eerie.",
+      "defaultCamera": "dolly-in",
+      "defaultTransition": "iris",
+      "defaultSfx": "sub-drop",
+      "durationSec": [
+        1.6,
+        2.6
+      ],
+      "image": "/previews/recipes/hook-whisper-mystery.png",
+      "hash": "b187927ae404"
+    },
+    {
+      "id": "hook-glitch-lore",
+      "name": "Hook Glitch Mạng Xã Hội",
+      "category": "hook",
+      "scene": "hook-slam",
+      "intent": "Mở đầu trend Internet, creepypasta hoặc lỗi ma trận gây tò mò Gen Z.",
+      "pitfalls": "Không dùng quá 1 badge; giữ câu hook dưới 14 chữ.",
+      "defaultCamera": "whip-push",
+      "defaultTransition": "glitch-cut",
+      "defaultSfx": "glitch",
+      "durationSec": [
+        1.2,
+        2.1
+      ],
+      "image": "/previews/recipes/hook-glitch-lore.png",
+      "hash": "d833a77e6e81"
+    },
+    {
+      "id": "hook-stat-shock",
+      "name": "Hook Con Số Giật Mình",
+      "category": "hook",
+      "scene": "stat-reveal",
+      "intent": "Mở đầu bằng con số phần trăm hoặc thống kê nghe vô lý nhưng có thật.",
+      "pitfalls": "Con số chính phải ngắn gọn; unit ≤ 6 từ.",
+      "defaultCamera": "zoom-punch",
+      "defaultTransition": "zoom",
+      "defaultSfx": "ding",
+      "durationSec": [
+        1.5,
+        2.5
+      ],
+      "image": "/previews/recipes/hook-stat-shock.png",
+      "hash": "6f5afb1e828e"
+    },
+    {
+      "id": "setup-host-spotlight",
+      "name": "Host Sân Khấu Chính",
+      "category": "setup",
+      "scene": "narrator-stage",
+      "intent": "Host đứng dẫn chuyện trực tiếp cùng 1 icon minh họa để đặt vấn đề.",
+      "pitfalls": "Chỉ gắn tối đa 1 icon prop; không lặp quá 2 beat liên tiếp.",
+      "defaultCamera": "dolly-in",
+      "defaultTransition": "slide",
+      "defaultSfx": "whoosh-soft",
+      "durationSec": [
+        1.8,
+        3
+      ],
+      "image": "/previews/recipes/setup-host-spotlight.png",
+      "hash": "b48979377f98"
+    },
+    {
+      "id": "setup-object-orbit",
+      "name": "Vật Thể Tâm Điểm",
+      "category": "setup",
+      "scene": "object-spotlight",
+      "intent": "Phóng to một vật thể/biểu tượng cốt lõi với vòng hào quang và mũi tên chú thích.",
+      "pitfalls": "Phải chọn đúng tên icon Fluent Emoji có thật.",
+      "defaultCamera": "closeup",
+      "defaultTransition": "iris",
+      "defaultSfx": "pop",
+      "durationSec": [
+        1.5,
+        2.6
+      ],
+      "image": "/previews/recipes/setup-object-orbit.png",
+      "hash": "0ca08b78ff06"
+    },
+    {
+      "id": "setup-handheld-story",
+      "name": "Dẫn Chuyện Đời Thường",
+      "category": "setup",
+      "scene": "narrator-stage",
+      "intent": "Host kể tình huống gần gũi (3h sáng, bước qua cửa, nhìn gương) với nhịp thở nhẹ.",
+      "pitfalls": "Tránh nhồi nhiều visualData vào cảnh này.",
+      "defaultCamera": "handheld-breath",
+      "defaultTransition": "wipe-up",
+      "defaultSfx": "whoosh-soft",
+      "durationSec": [
+        1.8,
+        2.8
+      ],
+      "image": "/previews/recipes/setup-handheld-story.png",
+      "hash": "f818c6689c39"
+    },
+    {
+      "id": "setup-object-reveal",
+      "name": "Mở Khóa Chi Tiết Lạ",
+      "category": "setup",
+      "scene": "object-spotlight",
+      "intent": "Nhấn mạnh 1 chi tiết kỳ quặc ít người để ý kèm hiệu ứng lật nhanh.",
+      "pitfalls": "Label tối đa 4 từ.",
+      "defaultCamera": "whip-push",
+      "defaultTransition": "whip-left",
+      "defaultSfx": "ding",
+      "durationSec": [
+        1.4,
+        2.3
+      ],
+      "image": "/previews/recipes/setup-object-reveal.png",
+      "hash": "12d51833992f"
+    },
+    {
+      "id": "evidence-red-thread",
+      "name": "Bảng Ghim Chỉ Đỏ",
+      "category": "evidence",
+      "scene": "evidence-board",
+      "intent": "Nối 2–4 manh mối rời rạc bằng dây chỉ đỏ điều tra.",
+      "pitfalls": "Điền 2–4 cards; mỗi card title ≤ 4 từ, note ≤ 8 từ.",
+      "defaultCamera": "dutch-tilt",
+      "defaultTransition": "whip-right",
+      "defaultSfx": "paper-slide",
+      "durationSec": [
+        2,
+        3.2
+      ],
+      "image": "/previews/recipes/evidence-red-thread.png",
+      "hash": "c7d5920315ee"
+    },
+    {
+      "id": "evidence-classified-dossier",
+      "name": "Hồ Sơ Mật Giải Mã",
+      "category": "evidence",
+      "scene": "spotlight-redact",
+      "intent": "Tài liệu mật có dòng chữ bị bôi đen, đèn rọi quét tới đâu thì mở khóa tới đó.",
+      "pitfalls": "Dossier gồm 3–4 dòng ngắn (≤ 9 từ/dòng); đánh dấu redacted cho dòng cần hé lộ.",
+      "defaultCamera": "dolly-in",
+      "defaultTransition": "iris",
+      "defaultSfx": "shutter",
+      "durationSec": [
+        2,
+        3.4
+      ],
+      "image": "/previews/recipes/evidence-classified-dossier.png",
+      "hash": "bf46567492db"
+    },
+    {
+      "id": "evidence-map-radar",
+      "name": "Bản Đồ Radar Tọa Độ",
+      "category": "evidence",
+      "scene": "map-pin",
+      "intent": "Định vị một địa điểm có thật, vùng biển bí ẩn hoặc tọa độ Google Maps.",
+      "pitfalls": "Luôn điền cả location và coords rõ ràng.",
+      "defaultCamera": "dolly-in",
+      "defaultTransition": "zoom",
+      "defaultSfx": "radar-ping",
+      "durationSec": [
+        1.8,
+        2.8
+      ],
+      "image": "/previews/recipes/evidence-map-radar.png",
+      "hash": "840eed6b65fc"
+    },
+    {
+      "id": "evidence-two-clues",
+      "name": "Hai Bằng Chứng Đối Chiếu",
+      "category": "evidence",
+      "scene": "evidence-board",
+      "intent": "Đặt 2 bằng chứng song song khi câu chuyện chỉ có 2 sự kiện chốt.",
+      "pitfalls": "Giữ mỗi card 1 title + 1 note ngắn để chữ to rõ.",
+      "defaultCamera": "pan-left",
+      "defaultTransition": "slide",
+      "defaultSfx": "shutter",
+      "durationSec": [
+        1.7,
+        2.7
+      ],
+      "image": "/previews/recipes/evidence-two-clues.png",
+      "hash": "81eaed8896b1"
+    },
+    {
+      "id": "data-counter-punch",
+      "name": "Đếm Số Lớn Ấn Tượng",
+      "category": "data",
+      "scene": "stat-reveal",
+      "intent": "Làm nổi bật một con số gây choáng (tuổi, tỷ lệ, tốc độ, khoảng cách).",
+      "pitfalls": "Điền value là số, unit/suffix ngắn; không thêm bars nếu chỉ có 1 số.",
+      "defaultCamera": "whip-push",
+      "defaultTransition": "zoom",
+      "defaultSfx": "tick",
+      "durationSec": [
+        1.6,
+        2.6
+      ],
+      "image": "/previews/recipes/data-counter-punch.png",
+      "hash": "9ca23e43912d"
+    },
+    {
+      "id": "data-bar-race",
+      "name": "Biểu Đồ Cột So Sánh",
+      "category": "data",
+      "scene": "stat-reveal",
+      "intent": "So sánh 2–4 chỉ số định lượng (ví dụ trước/sau hoặc các nhóm đối tượng).",
+      "pitfalls": "Tối đa 4 bars; nhãn mỗi bar ≤ 4 từ.",
+      "defaultCamera": "dolly-in",
+      "defaultTransition": "wipe-up",
+      "defaultSfx": "pop",
+      "durationSec": [
+        2,
+        3.2
+      ],
+      "image": "/previews/recipes/data-bar-race.png",
+      "hash": "9a5f347f3bdf"
+    },
+    {
+      "id": "data-timeline-cascade",
+      "name": "Trục Thời Gian Sự Kiện",
+      "category": "data",
+      "scene": "timeline",
+      "intent": "Kể chuỗi diễn biến theo năm, giờ hoặc 3 mốc thời gian liên tiếp.",
+      "pitfalls": "Dùng 3 mốc cards; title là mốc năm/giờ, note ≤ 8 từ.",
+      "defaultCamera": "pan-right",
+      "defaultTransition": "slide",
+      "defaultSfx": "tick",
+      "durationSec": [
+        2,
+        3.2
+      ],
+      "image": "/previews/recipes/data-timeline-cascade.png",
+      "hash": "f048ad220c86"
+    },
+    {
+      "id": "data-clock-countdown",
+      "name": "Chuỗi Mốc Phản Ứng Nhanh",
+      "category": "data",
+      "scene": "timeline",
+      "intent": "Mô tả điều gì xảy ra với cơ thể/não bộ sau từng giây hoặc từng phút.",
+      "pitfalls": "Mốc ngắn gọn kiểu \"0.5 GIÂY\", \"5 PHÚT\", \"1 GIỜ\".",
+      "defaultCamera": "dolly-in",
+      "defaultTransition": "whip-left",
+      "defaultSfx": "tick",
+      "durationSec": [
+        1.8,
+        2.8
+      ],
+      "image": "/previews/recipes/data-clock-countdown.png",
+      "hash": "1885bb89f508"
+    },
+    {
+      "id": "compare-expectation-reality",
+      "name": "Chia Đôi Kỳ Vọng vs Thực Tế",
+      "category": "compare",
+      "scene": "split-compare",
+      "intent": "Lật tẩy hiểu lầm phổ biến: điều mọi người nghĩ vs sự thật khoa học.",
+      "pitfalls": "Title mỗi bên ≤ 3 từ; text mô tả ≤ 8 từ.",
+      "defaultCamera": "wide",
+      "defaultTransition": "whip-left",
+      "defaultSfx": "whoosh",
+      "durationSec": [
+        1.8,
+        2.8
+      ],
+      "image": "/previews/recipes/compare-expectation-reality.png",
+      "hash": "e847e43ef570"
+    },
+    {
+      "id": "compare-before-after",
+      "name": "So Sánh Trước & Sau",
+      "category": "compare",
+      "scene": "split-compare",
+      "intent": "Đối chiếu trạng thái trước và sau một biến cố / hiệu ứng tâm lý.",
+      "pitfalls": "Gắn icon tương phản rõ cho 2 vế.",
+      "defaultCamera": "dolly-out",
+      "defaultTransition": "slide",
+      "defaultSfx": "pop",
+      "durationSec": [
+        1.8,
+        2.8
+      ],
+      "image": "/previews/recipes/compare-before-after.png",
+      "hash": "dc5f37bd6f3e"
+    },
+    {
+      "id": "compare-two-theories",
+      "name": "Hai Giả Thuyết Đối Đầu",
+      "category": "compare",
+      "scene": "split-compare",
+      "intent": "Đặt 2 giả thuyết khoa học hoặc 2 lời giải thích bí ẩn lên bàn cân.",
+      "pitfalls": "Không viết câu quá dài trong khung bên.",
+      "defaultCamera": "handheld-breath",
+      "defaultTransition": "whip-right",
+      "defaultSfx": "whoosh",
+      "durationSec": [
+        1.9,
+        3
+      ],
+      "image": "/previews/recipes/compare-two-theories.png",
+      "hash": "0a459c01ed66"
+    },
+    {
+      "id": "dialogue-chat-thread",
+      "name": "Bong Bóng Tin Nhắn / Reddit",
+      "category": "dialogue",
+      "scene": "chat-bubble",
+      "intent": "Tái hiện tin nhắn, bình luận viral hoặc bài đăng Reddit gây bão.",
+      "pitfalls": "Tối đa 3 tin nhắn; mỗi tin nhắn ≤ 12 từ.",
+      "defaultCamera": "dolly-in",
+      "defaultTransition": "wipe-up",
+      "defaultSfx": "typing",
+      "durationSec": [
+        2,
+        3.2
+      ],
+      "image": "/previews/recipes/dialogue-chat-thread.png",
+      "hash": "95fc6b8e5f87"
+    },
+    {
+      "id": "dialogue-duo-banter",
+      "name": "Đối Thoại 2 Nhân Vật",
+      "category": "dialogue",
+      "scene": "dialogue-stage",
+      "intent": "Host và nhân vật phụ (Não Bộ, Nhân Chứng, Chuyên Gia) tung hứng qua lại.",
+      "pitfalls": "Chỉ dùng khi spec có trường guest.",
+      "defaultCamera": "wide",
+      "defaultTransition": "slide",
+      "defaultSfx": "pop",
+      "durationSec": [
+        1.6,
+        2.8
+      ],
+      "image": "/previews/recipes/dialogue-duo-banter.png",
+      "hash": "d97f0c443d2d"
+    },
+    {
+      "id": "dialogue-whisper-leak",
+      "name": "Tin Nhắn Rò Rỉ Nghiêm Trọng",
+      "category": "dialogue",
+      "scene": "chat-bubble",
+      "intent": "Hé lộ đoạn chat bí mật hoặc cảnh báo từ nhân chứng.",
+      "pitfalls": "Dùng 2 bong bóng chat có đối đáp rõ ràng.",
+      "defaultCamera": "dutch-tilt",
+      "defaultTransition": "glitch-cut",
+      "defaultSfx": "typing",
+      "durationSec": [
+        1.9,
+        3
+      ],
+      "image": "/previews/recipes/dialogue-whisper-leak.png",
+      "hash": "041f1499be79"
+    },
+    {
+      "id": "explainer-causal-flow",
+      "name": "Sơ Đồ Nhân Quả 3 Bước",
+      "category": "explainer",
+      "scene": "flow-diagram",
+      "intent": "Biến cơ chế tâm lý hoặc chuỗi nguyên nhân → kết quả thành sơ đồ vector tự vẽ.",
+      "pitfalls": "Điền 3–4 flowSteps; title ≤ 4 từ, note ≤ 8 từ.",
+      "defaultCamera": "dolly-in",
+      "defaultTransition": "wipe-up",
+      "defaultSfx": "whoosh-soft",
+      "durationSec": [
+        2.2,
+        3.4
+      ],
+      "image": "/previews/recipes/explainer-causal-flow.png",
+      "hash": "31868b4f0d41"
+    },
+    {
+      "id": "explainer-brain-loop",
+      "name": "Chu Trình Lặp Tâm Lý",
+      "category": "explainer",
+      "scene": "flow-diagram",
+      "intent": "Giải thích vòng lặp thói quen hoặc hiệu ứng tâm lý (Spotlight, Zeigarnik, Baader-Meinhof).",
+      "pitfalls": "Gắn cueWord khớp từ khóa trong lời thoại nếu muốn bật theo giọng đọc.",
+      "defaultCamera": "handheld-breath",
+      "defaultTransition": "iris",
+      "defaultSfx": "pop",
+      "durationSec": [
+        2,
+        3.2
+      ],
+      "image": "/previews/recipes/explainer-brain-loop.png",
+      "hash": "f5d0aaa71def"
+    },
+    {
+      "id": "explainer-risk-meter",
+      "name": "Đồng Hồ Mức Độ / Tỷ Lệ",
+      "category": "explainer",
+      "scene": "meter-gauge",
+      "intent": "Đo mức độ nguy hiểm, độ tin cậy, áp lực hoặc tỷ lệ phần trăm bằng kim quay vector.",
+      "pitfalls": "Value từ 0 đến max (mặc định 100); levelText ≤ 4 từ.",
+      "defaultCamera": "closeup",
+      "defaultTransition": "zoom",
+      "defaultSfx": "tick",
+      "durationSec": [
+        1.8,
+        2.8
+      ],
+      "image": "/previews/recipes/explainer-risk-meter.png",
+      "hash": "8e3e54ff986d"
+    },
+    {
+      "id": "explainer-redact-reveal",
+      "name": "Quét Đèn Mở Khóa Hồ Sơ",
+      "category": "explainer",
+      "scene": "spotlight-redact",
+      "intent": "Dùng thanh đèn quét gỡ bỏ lớp bôi đen trên sự thật bị che giấu.",
+      "pitfalls": "Tối đa 4 dòng dossier ngắn; 1–2 dòng đặt redacted: true.",
+      "defaultCamera": "dutch-tilt",
+      "defaultTransition": "whip-right",
+      "defaultSfx": "paper-slide",
+      "durationSec": [
+        2,
+        3.2
+      ],
+      "image": "/previews/recipes/explainer-redact-reveal.png",
+      "hash": "9e81cfb626a9"
+    },
+    {
+      "id": "twist-mindblown-boom",
+      "name": "Cú Lật Bùng Nổ Mindblown",
+      "category": "twist",
+      "scene": "mind-blown",
+      "intent": "Đỉnh điểm bất ngờ nhất video — sự thật lật ngược hoàn toàn nhận định ban đầu.",
+      "pitfalls": "Chỉ dùng 1 lần ở đoạn 35–50s; badge ≤ 4 từ.",
+      "defaultCamera": "shake",
+      "defaultTransition": "flash",
+      "defaultSfx": "vine-boom",
+      "durationSec": [
+        1.5,
+        2.5
+      ],
+      "image": "/previews/recipes/twist-mindblown-boom.png",
+      "hash": "4df3b859dd0e"
+    },
+    {
+      "id": "twist-subdrop-shock",
+      "name": "Cú Lật Trầm Lạnh Sống Lưng",
+      "category": "twist",
+      "scene": "mind-blown",
+      "intent": "Cú twist rợn người cho chủ đề bí ẩn/tâm lý tối thay vì hài hước.",
+      "pitfalls": "Dùng sfx sub-drop hoặc record-scratch để tạo tương phản.",
+      "defaultCamera": "whip-push",
+      "defaultTransition": "glitch-cut",
+      "defaultSfx": "sub-drop",
+      "durationSec": [
+        1.6,
+        2.6
+      ],
+      "image": "/previews/recipes/twist-subdrop-shock.png",
+      "hash": "f33fef9de175"
+    },
+    {
+      "id": "twist-glitch-reveal",
+      "name": "Bẻ Lái Thực Tại Glitch",
+      "category": "twist",
+      "scene": "object-spotlight",
+      "intent": "Đổi nghĩa một vật thể quen thuộc sang góc nhìn rùng mình/khó tin.",
+      "pitfalls": "Cần chọn icon vật thể trung tâm.",
+      "defaultCamera": "dutch-tilt",
+      "defaultTransition": "glitch-cut",
+      "defaultSfx": "glitch",
+      "durationSec": [
+        1.5,
+        2.4
+      ],
+      "image": "/previews/recipes/twist-glitch-reveal.png",
+      "hash": "6245b3f21fed"
+    },
+    {
+      "id": "cta-debate-question",
+      "name": "Câu Hỏi Tranh Luận Cuối Video",
+      "category": "cta",
+      "scene": "debate-cta",
+      "intent": "Đặt câu hỏi mở 2 lựa chọn để kéo comment tranh luận tự nhiên.",
+      "pitfalls": "TUYỆT ĐỐI không viết \"nhớ follow kênh nhé\"; ctaQuestion ≤ 14 từ.",
+      "defaultCamera": "dolly-out",
+      "defaultTransition": "wipe-up",
+      "defaultSfx": "ding",
+      "durationSec": [
+        2,
+        3.5
+      ],
+      "image": "/previews/recipes/cta-debate-question.png",
+      "hash": "43157ecdd353"
+    },
+    {
+      "id": "cta-side-pick",
+      "name": "Chọn Phe A hay B",
+      "category": "cta",
+      "scene": "debate-cta",
+      "intent": "Ép người xem chọn phe (tin hay không tin, chọn A hay B) dưới bình luận.",
+      "pitfalls": "Câu hỏi phải phân cực nhẹ nhưng an toàn.",
+      "defaultCamera": "wide",
+      "defaultTransition": "slide",
+      "defaultSfx": "pop",
+      "durationSec": [
+        2,
+        3.2
+      ],
+      "image": "/previews/recipes/cta-side-pick.png",
+      "hash": "360619f509dc"
+    },
+    {
+      "id": "cta-test-yourself",
+      "name": "Thử Nghiệm Ngay Dưới Comment",
+      "category": "cta",
+      "scene": "debate-cta",
+      "intent": "Rủ người xem thử tự kiểm chứng trên chính bản thân rồi báo kết quả.",
+      "pitfalls": "Chỉ dẫn thử nghiệm an toàn 100%, vui vẻ.",
+      "defaultCamera": "handheld-breath",
+      "defaultTransition": "zoom",
+      "defaultSfx": "ding",
+      "durationSec": [
+        2,
+        3.4
+      ],
+      "image": "/previews/recipes/cta-test-yourself.png",
+      "hash": "892e1dec8188"
+    }
+  ]
+}

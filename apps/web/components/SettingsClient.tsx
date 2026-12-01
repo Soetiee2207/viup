@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {useState} from 'react';
-import type {StudioSettings} from '@viup/core';
+import type {PublishSettings, StudioSettings, YoutubePrivacy} from '@viup/core';
 import {CopyButton} from '@/components/CopyButton';
 import {ReloginButton} from '@/components/ReloginButton';
 import {PILLARS} from '@/lib/pillars';
@@ -24,23 +24,27 @@ import {PILLARS} from '@/lib/pillars';
 export function SettingsClient({
 	initialStudio,
 	initialChannel,
-	initialDraftTiktok,
+	initialPublish,
 	models,
 	vieneuVoices,
 	edgeVoices,
 	initialSamples,
 	tiktokStatus,
 	initialTiktokClient,
+	youtubeStatus,
+	initialYoutubeClient,
 }: {
 	initialStudio: StudioSettings;
 	initialChannel: {name: string; videosPerDay: number; formats: Record<string, number>};
-	initialDraftTiktok: boolean;
+	initialPublish: PublishSettings;
 	models: {id: string; label: string}[];
 	vieneuVoices: {id: string; label: string}[];
 	edgeVoices: {id: string; label: string}[];
 	initialSamples: {name: string; path: string}[];
 	tiktokStatus: {ok: boolean; message: string; expiresAt?: number};
 	initialTiktokClient: {hasClientConfig: boolean; clientKeyMasked: string};
+	youtubeStatus: {ok: boolean; message: string; expiresAt?: number};
+	initialYoutubeClient: {hasClientConfig: boolean; clientIdMasked: string};
 }) {
 	const router = useRouter();
 	const [studio, setStudio] = useState<StudioSettings>(initialStudio);
@@ -55,7 +59,7 @@ export function SettingsClient({
 		}
 		return map;
 	});
-	const [draftTiktok, setDraftTiktok] = useState(initialDraftTiktok);
+	const [publish, setPublish] = useState<PublishSettings>(initialPublish);
 	const [samples, setSamples] = useState(initialSamples);
 
 	const [tiktokClientInfo, setTiktokClientInfo] = useState(initialTiktokClient);
@@ -63,6 +67,13 @@ export function SettingsClient({
 	const [clientSecretInput, setClientSecretInput] = useState('');
 	const [savingClient, setSavingClient] = useState(false);
 	const [clientMsg, setClientMsg] = useState('');
+
+	const [youtubeClientInfo, setYoutubeClientInfo] = useState(initialYoutubeClient);
+	const [ytClientIdInput, setYtClientIdInput] = useState('');
+	const [ytClientSecretInput, setYtClientSecretInput] = useState('');
+	const [ytJsonFile, setYtJsonFile] = useState<File | null>(null);
+	const [savingYtClient, setSavingYtClient] = useState(false);
+	const [ytClientMsg, setYtClientMsg] = useState('');
 
 	const [saving, setSaving] = useState(false);
 	const [saveMsg, setSaveMsg] = useState('');
@@ -92,7 +103,7 @@ export function SettingsClient({
 					action: 'save',
 					studio,
 					channel: {name: channelName, videosPerDay, formats: weights},
-					draftTiktok,
+					publish,
 				}),
 			});
 			const data = await res.json();
@@ -246,6 +257,42 @@ export function SettingsClient({
 			setClientMsg('Đã lưu secrets/tiktok_client.json! Giờ bạn có thể bấm Kết nối TikTok.');
 		} finally {
 			setSavingClient(false);
+		}
+	};
+
+	const handleSaveYoutubeClient = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setSavingYtClient(true);
+		setYtClientMsg('');
+		try {
+			const payload = ytJsonFile
+				? {action: 'save-client', rawJson: await ytJsonFile.text()}
+				: {action: 'save-client', clientId: ytClientIdInput, clientSecret: ytClientSecretInput};
+			const res = await fetch('/api/auth/youtube', {
+				method: 'POST',
+				headers: {'Content-Type': 'application/json'},
+				body: JSON.stringify(payload),
+			});
+			const data = (await res.json()) as {
+				ok?: boolean;
+				error?: string;
+				hasClientConfig?: boolean;
+				clientIdMasked?: string;
+			};
+			if (!res.ok || !data.ok) {
+				setYtClientMsg(data.error ?? 'Không lưu được cấu hình Google OAuth');
+				return;
+			}
+			setYoutubeClientInfo({
+				hasClientConfig: Boolean(data.hasClientConfig),
+				clientIdMasked: data.clientIdMasked ?? '',
+			});
+			setYtJsonFile(null);
+			setYtClientIdInput('');
+			setYtClientSecretInput('');
+			setYtClientMsg('Đã lưu secrets/youtube_client.json! Giờ bạn có thể bấm Kết nối YouTube.');
+		} finally {
+			setSavingYtClient(false);
 		}
 	};
 
@@ -537,12 +584,105 @@ export function SettingsClient({
 					<label className="flex items-center gap-2.5 text-xs text-slate-300">
 						<input
 							type="checkbox"
-							checked={draftTiktok}
-							onChange={(e) => setDraftTiktok(e.target.checked)}
+							checked={publish.tiktok}
+							onChange={(e) => setPublish((p) => ({...p, tiktok: e.target.checked}))}
 							className="h-4 w-4 rounded border-slate-700 bg-slate-900 accent-cyan-400"
 						/>
-						<span>Bật đẩy video vào mục Nháp (Drafts) TikTok khi chạy lệnh publish</span>
+						<span>Bật đẩy video vào mục Nháp (Drafts) TikTok khi đẩy hàng loạt</span>
 					</label>
+
+					{/* YouTube Shorts OAuth & Cấu hình */}
+					<div id="youtube-auth" className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
+						<div className="flex flex-wrap items-start justify-between gap-3">
+							<div>
+								<div className="text-xs font-semibold text-white">Kết nối YouTube Shorts (Google OAuth 2.0)</div>
+								<div className="mt-0.5 text-xs">
+									{youtubeStatus.ok ? (
+										<span className="inline-flex items-center gap-1 text-emerald-300">
+											<CheckCircle2 className="h-3.5 w-3.5" /> {youtubeStatus.message}
+										</span>
+									) : (
+										<span className="text-amber-300">{youtubeStatus.message}</span>
+									)}
+								</div>
+								{youtubeClientInfo.hasClientConfig && (
+									<div className="mt-1 font-mono text-[11px] text-slate-400">
+										Client ID: {youtubeClientInfo.clientIdMasked}
+									</div>
+								)}
+							</div>
+							<ReloginButton
+								platform="youtube"
+								label={youtubeStatus.ok ? 'Đăng nhập lại YouTube' : 'Kết nối YouTube'}
+							/>
+						</div>
+
+						<form onSubmit={handleSaveYoutubeClient} className="space-y-2 border-t border-slate-800/80 pt-3">
+							<div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+								<KeyRound className="h-3.5 w-3.5 text-rose-400" />
+								<span>
+									{youtubeClientInfo.hasClientConfig
+										? 'Cập nhật Google OAuth Client (JSON hoặc ID/Secret)'
+										: 'Bước 1: Nạp file client_secret_*.json hoặc nhập Client ID & Secret'}
+								</span>
+							</div>
+							<input
+								type="file"
+								accept=".json"
+								onChange={(e) => setYtJsonFile(e.target.files?.[0] ?? null)}
+								className="block w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700"
+							/>
+							<div className="grid gap-2 sm:grid-cols-2">
+								<input
+									type="text"
+									value={ytClientIdInput}
+									onChange={(e) => setYtClientIdInput(e.target.value)}
+									placeholder="Hoặc nhập Google Client ID"
+									className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white"
+								/>
+								<input
+									type="password"
+									value={ytClientSecretInput}
+									onChange={(e) => setYtClientSecretInput(e.target.value)}
+									placeholder="Client Secret"
+									className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white"
+								/>
+							</div>
+							<button
+								type="submit"
+								disabled={savingYtClient || (!ytJsonFile && (!ytClientIdInput.trim() || !ytClientSecretInput.trim()))}
+								className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
+								{savingYtClient ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+								<span>Lưu Google OAuth</span>
+							</button>
+							{ytClientMsg && <p className="text-xs text-emerald-300">{ytClientMsg}</p>}
+						</form>
+
+						<div className="grid gap-3 border-t border-slate-800/80 pt-3 sm:grid-cols-2">
+							<label className="flex items-center gap-2 text-xs text-slate-300">
+								<input
+									type="checkbox"
+									checked={publish.youtube}
+									onChange={(e) => setPublish((p) => ({...p, youtube: e.target.checked}))}
+									className="h-4 w-4 rounded border-slate-700 bg-slate-900 accent-rose-400"
+								/>
+								<span>Bật đẩy YouTube Shorts khi đẩy hàng loạt</span>
+							</label>
+							<div>
+								<label className="mb-1 block text-[11px] text-slate-400">Chế độ hiển thị YouTube mặc định</label>
+								<select
+									value={publish.youtubePrivacy}
+									onChange={(e) =>
+										setPublish((p) => ({...p, youtubePrivacy: e.target.value as YoutubePrivacy}))
+									}
+									className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white">
+									<option value="private">Riêng tư (Private — an toàn để duyệt tay)</option>
+									<option value="unlisted">Không công khai (Unlisted)</option>
+									<option value="public">Công khai (Public)</option>
+								</select>
+							</div>
+						</div>
+					</div>
 				</section>
 
 				{/* 4. Kênh & Tỉ trọng 4 Pillars */}

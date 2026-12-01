@@ -1,0 +1,125 @@
+{
+  "title": "Hiệu ứng Spotlight: Vì sao bạn luôn thấy cả thế giới đang soi mình?",
+  "hook": "KHÔNG AI ĐỂ Ý ĐÂU",
+  "mood": "curious",
+  "stylePack": "psych-minimal",
+  "captionPreset": "box-highlight",
+  "beatSync": true,
+  "lines": [
+    {
+      "text": "Hơn tám mươi phần trăm người trẻ từng sợ hãi vô cớ chỉ vì một vết bẩn nhỏ trên áo.",
+      "speaker": "host",
+      "emotion": "ngacnhien",
+      "delivery": "[hào hứng]",
+      "pose": "shock",
+      "camera": "zoom-punch",
+      "beats": [
+        {
+          "recipe": "hook-stat-shock",
+          "scene": "stat-reveal",
+          "camera": "zoom-punch",
+          "transition": "zoom",
+          "label": "SỰ THẬT BẤT NGỜ",
+          "visualData": {
+            "badge": "TÂM LÝ ĐÁM ĐÔNG",
+            "stat": {"value": 82, "suffix": "%", "unit": "từng tưởng cả phòng đang nhìn mình"}
+          }
+        }
+      ]
+    },
+    {
+      "text": "Thực chất đó là hiệu ứng Spotlight khiến não bạn tự phóng đại sự chú ý của người xung quanh.",
+      "speaker": "host",
+      "emotion": "binhthuong",
+      "delivery": "[nghiêm túc]",
+      "pose": "point",
+      "camera": "dolly-in",
+      "beats": [
+        {
+          "recipe": "compare-expectation-reality",
+          "scene": "split-compare",
+          "camera": "dolly-in",
+          "transition": "wipe-up",
+          "label": "ẢO TƯỞNG TÂM LÝ",
+          "visualData": {
+            "badge": "BẠN NGHĨ VS THỰC TẾ",
+            "compare": {
+              "leftTitle": "BẠN NGHĨ",
+              "leftText": "Ai cũng nhớ lỗi nhỏ của mình",
+              "leftIcon": "eyes",
+              "rightTitle": "THỰC TẾ",
+              "rightText": "Mọi người chỉ lo phần của họ",
+              "rightIcon": "brain"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "text": "Khi bước vào phòng, cái tôi đứng làm trung tâm nên não đánh giá quá cao mọi ánh nhìn.",
+      "speaker": "host",
+      "emotion": "binhthuong",
+      "delivery": "",
+      "pose": "think",
+      "camera": "handheld-breath",
+      "beats": [
+        {
+          "recipe": "explainer-causal-flow",
+          "scene": "flow-diagram",
+          "camera": "dolly-in",
+          "transition": "iris",
+          "label": "VÒNG LẶP SPOTLIGHT",
+          "visualData": {
+            "badge": "CƠ CHẾ NÃO BỘ",
+            "flowSteps": [
+              {"title": "Tự ý thức cao", "note": "Bạn thấy rõ lỗi nhỏ của chính mình", "icon": "magnifying-glass-tilted-left", "cueWord": "bước vào"},
+              {"title": "Phóng đại giả định", "note": "Tưởng người khác cũng soi kỹ y hệt", "icon": "light-bulb", "cueWord": "trung tâm"},
+              {"title": "Áp lực vô hình", "note": "Cơ thể căng thẳng dù chẳng ai để tâm", "icon": "high-voltage", "cueWord": "ánh nhìn"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "text": "Thí nghiệm đại học Cornell chứng minh chưa tới một phần tư số người thật sự nhận ra chiếc áo kỳ quặc kia!",
+      "speaker": "host",
+      "emotion": "hoanghot",
+      "delivery": "[hào hứng]",
+      "pose": "mindblown",
+      "camera": "shake",
+      "beats": [
+        {
+          "recipe": "twist-mindblown-boom",
+          "scene": "mind-blown",
+          "camera": "shake",
+          "transition": "flash",
+          "sfx": "vine-boom",
+          "preCutSfx": "riser",
+          "visualData": {
+            "badge": "CHỈ 23% ĐỂ Ý THÔI!"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Lần gần nhất bạn xấu hổ cả buổi vì chuyện không ai nhớ là gì? Kể dưới bình luận đi!",
+      "speaker": "host",
+      "emotion": "vui",
+      "delivery": "[cười]",
+      "pose": "point",
+      "camera": "dolly-out",
+      "beats": [
+        {
+          "recipe": "cta-test-yourself",
+          "scene": "debate-cta",
+          "camera": "dolly-out",
+          "transition": "wipe-up",
+          "visualData": {
+            "badge": "KỂ THỬ XEM",
+            "ctaQuestion": "Bạn từng ngại chín mặt vì chuyện gì mà hóa ra không ai để ý?"
+          }
+        }
+      ]
+    }
+  ]
+}

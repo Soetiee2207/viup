@@ -1,6 +1,9 @@
-// Biến manifest (VideoSpec v2 + word timings) thành timeline 12 hoạt cảnh kể chuyện 2D và sự kiện SFX.
+// Biến manifest (VideoSpec v2/v3 + word timings) thành timeline hoạt cảnh kể chuyện 2D/2.5D và sự kiện SFX.
+import {getRecipe} from './recipes/index.ts';
 import type {
 	Beat,
+	BeatGrid,
+	BeatLighting,
 	Bg,
 	Camera,
 	Emotion,
@@ -15,7 +18,7 @@ import type {
 	Transition,
 	VisualData,
 	Word,
-} from './types';
+} from './types.ts';
 
 export type ScenePropItem = Required<Prop>;
 
@@ -25,6 +28,7 @@ export type Scene = {
 	to: number;
 	line: number;
 	firstInLine: boolean;
+	recipe?: string;
 	mood: Mood;
 	emotion: Emotion;
 	pose: Pose;
@@ -32,6 +36,8 @@ export type Scene = {
 	scene: SceneArchetype;
 	props: ScenePropItem[];
 	visualData?: VisualData;
+	cueFrames?: number[];
+	lighting?: BeatLighting;
 	label: string | null;
 	labelAt: number;
 	bg: Bg;
@@ -104,9 +110,14 @@ const autoBeats = (line: Line, isFirst: boolean, isLast: boolean): Beat[] => {
 };
 
 const inferScene = (beat: Beat, lineIndex: number, beatIndex: number, totalLines: number, hasGuest: boolean, who: 'host' | 'guest'): SceneArchetype => {
-	if (beat.scene) return beat.scene === 'dialogue-stage' && !hasGuest ? 'narrator-stage' : beat.scene;
+	const recipe = getRecipe(beat.recipe);
+	const raw = beat.scene ?? recipe?.scene;
+	if (raw) return raw === 'dialogue-stage' && !hasGuest ? 'narrator-stage' : raw;
 	if (lineIndex === 0 && beatIndex === 0) return 'hook-slam';
 	if (lineIndex === totalLines - 1 && beatIndex === 0) return 'debate-cta';
+	if (beat.visualData?.flowSteps?.length) return 'flow-diagram';
+	if (beat.visualData?.meter) return 'meter-gauge';
+	if (beat.visualData?.dossier?.lines?.length) return 'spotlight-redact';
 	if (beat.visualData?.cards?.length) return 'evidence-board';
 	if (beat.visualData?.location || beat.visualData?.coords) return 'map-pin';
 	if (beat.visualData?.stat) return 'stat-reveal';
@@ -120,7 +131,16 @@ const inferScene = (beat: Beat, lineIndex: number, beatIndex: number, totalLines
 
 const bgFor = (mood: Mood, scene: SceneArchetype, emotion: Emotion): Bg => {
 	if (scene === 'mind-blown' || emotion === 'hoanghot') return 'speedlines';
-	if (scene === 'evidence-board' || scene === 'map-pin' || scene === 'timeline' || scene === 'stat-reveal') return 'grid';
+	if (
+		scene === 'evidence-board' ||
+		scene === 'map-pin' ||
+		scene === 'timeline' ||
+		scene === 'stat-reveal' ||
+		scene === 'flow-diagram' ||
+		scene === 'meter-gauge' ||
+		scene === 'spotlight-redact'
+	)
+		return 'grid';
 	if (scene === 'hook-slam' || scene === 'object-spotlight') return 'spotlight';
 	if (emotion === 'buon' || mood === 'eerie') return 'gloom';
 	if (mood === 'funny') return 'burst';
@@ -131,10 +151,59 @@ const autoSfxFor = (scene: SceneArchetype, transition: Transition): Sfx | null =
 	if (scene === 'mind-blown') return 'vine-boom';
 	if (scene === 'hook-slam') return 'glitch';
 	if (scene === 'chat-bubble') return 'typing';
-	if (scene === 'evidence-board' || scene === 'map-pin' || scene === 'timeline') return 'pop';
-	if (transition === 'flash') return 'whoosh';
-	if (transition === 'slide' || transition === 'spin') return 'whoosh';
+	if (scene === 'map-pin') return 'radar-ping';
+	if (scene === 'spotlight-redact') return 'paper-slide';
+	if (scene === 'meter-gauge' || scene === 'stat-reveal') return 'tick';
+	if (scene === 'evidence-board' || scene === 'timeline' || scene === 'flow-diagram') return 'pop';
+	if (transition === 'flash' || transition === 'slide' || transition === 'spin' || transition === 'whip-left' || transition === 'whip-right')
+		return 'whoosh';
 	return null;
+};
+
+const snapToBeatSec = (sec: number, grid: BeatGrid | null | undefined, minSec: number, maxSec: number): number => {
+	if (!grid || !grid.beats.length || grid.loopDurationSec <= 0) return sec;
+	const cycle = Math.floor(sec / grid.loopDurationSec);
+	const candidates: number[] = [];
+	for (let c = Math.max(0, cycle - 1); c <= cycle + 1; c++) {
+		const offset = c * grid.loopDurationSec;
+		for (const b of grid.beats) candidates.push(offset + b);
+	}
+	let best = sec;
+	let bestDist = 0.12; // cửa sổ snap ±120ms
+	for (const cand of candidates) {
+		if (cand < minSec || cand > maxSec) continue;
+		const dist = Math.abs(cand - sec);
+		if (dist < bestDist) {
+			bestDist = dist;
+			best = cand;
+		}
+	}
+	return best;
+};
+
+const extractCueWords = (vd?: VisualData): (string | undefined)[] => {
+	if (!vd) return [];
+	if (vd.flowSteps?.length) return vd.flowSteps.map((s) => s.cueWord);
+	if (vd.dossier?.lines?.length) return vd.dossier.lines.map((l) => l.cueWord);
+	if (vd.cards?.length) return vd.cards.map((c) => c.cueWord);
+	if (vd.stat?.bars?.length) return vd.stat.bars.map((b) => b.cueWord);
+	if (vd.messages?.length) return vd.messages.map((m) => m.cueWord);
+	return [];
+};
+
+export const resolveCueFrames = (words: Word[], cueWords: (string | undefined)[], sceneFromFrame: number, fps: number): number[] | undefined => {
+	if (!cueWords.some(Boolean) || !words.length) return undefined;
+	let cursor = 0;
+	return cueWords.map((cw, idx) => {
+		if (cw) {
+			const pos = findPhrase(words, cw, cursor);
+			if (pos !== null) {
+				cursor = pos + 1;
+				return Math.max(0, Math.round(words[pos].start * fps) - sceneFromFrame);
+			}
+		}
+		return idx * 6;
+	});
 };
 
 export const buildTimeline = (manifest: Manifest, durationInFrames: number): Timeline => {
@@ -146,6 +215,8 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 	const hookEnd = manifest.hook ? f(HOOK_SECONDS) : 0;
 	const totalLines = manifest.lines.length;
 	const hasGuest = Boolean(manifest.guest);
+	const allowBeatSync = manifest.beatSync !== false && Boolean(manifest.beatGrid);
+	const grid = allowBeatSync ? manifest.beatGrid : null;
 
 	manifest.lines.forEach((line, li) => {
 		const specBeats = line.beats?.length ? line.beats : autoBeats(line, li === 0, li === totalLines - 1);
@@ -160,15 +231,27 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 
 		groups.forEach((words, bi) => {
 			const beat = specBeats[bi] ?? {};
+			const recipe = getRecipe(beat.recipe);
 			const scene = inferScene(beat, li, bi, totalLines, hasGuest, who);
 			const props: ScenePropItem[] = (beat.props ?? []).map((p) => ({icon: p.icon, count: Math.max(1, p.count ?? 1)}));
 			const label = beat.label ?? null;
-			const startSec = bi === 0 ? (li === 0 ? 0 : Math.max(line.start - LEAD_SECONDS, manifest.lines[li - 1].end)) : words[0].start;
+
+			const rawStartSec =
+				bi === 0
+					? li === 0
+						? 0
+						: Math.max(line.start - LEAD_SECONDS, manifest.lines[li - 1].end)
+					: words[0].start;
+			const minBound = scenes.length > 0 ? scenes.at(-1)!.from / fps + 0.35 : 0;
+			const maxBound = Math.max(minBound, (words[0]?.end ?? rawStartSec + 0.2) - 0.04);
+			const startSec = scenes.length === 0 ? 0 : snapToBeatSec(rawStartSec, grid, minBound, maxBound);
+
 			const from = f(startSec);
 			const labelAt = Math.max(LABEL_DELAY, hookEnd - from + 4);
 
 			const transition: Transition =
 				beat.transition ??
+				recipe?.defaultTransition ??
 				(scenes.length === 0
 					? 'zoom'
 					: scene === 'mind-blown'
@@ -186,7 +269,7 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 					? 'shock'
 					: scene === 'mind-blown'
 						? 'mindblown'
-						: scene === 'evidence-board' || scene === 'map-pin'
+						: scene === 'evidence-board' || scene === 'map-pin' || scene === 'spotlight-redact'
 							? 'hold-prop'
 							: scene === 'debate-cta'
 								? 'point'
@@ -194,6 +277,7 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 
 			const camera: Camera =
 				beat.camera ??
+				recipe?.defaultCamera ??
 				line.camera ??
 				(scene === 'hook-slam'
 					? 'zoom-punch'
@@ -203,12 +287,16 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 							? 'wide'
 							: 'pan-right');
 
+			const cueWords = extractCueWords(beat.visualData);
+			const cueFrames = resolveCueFrames(words, cueWords, from, fps);
+
 			scenes.push({
 				index: scenes.length,
 				from,
 				to: 0,
 				line: li,
 				firstInLine: bi === 0,
+				recipe: beat.recipe,
 				mood,
 				emotion: line.emotion,
 				pose,
@@ -216,6 +304,8 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 				scene,
 				props,
 				visualData: beat.visualData,
+				cueFrames,
+				lighting: beat.lighting,
 				label,
 				labelAt,
 				bg: beat.bg ?? bgFor(mood, scene, line.emotion),
@@ -225,9 +315,27 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 				words,
 			});
 
-			const chosenSfx = beat.sfx === 'none' ? null : (beat.sfx ?? autoSfxFor(scene, transition));
-			if (chosenSfx) sfx.push({frame: from, sound: chosenSfx, volume: chosenSfx === 'vine-boom' ? 0.65 : 0.42});
-			if (label) sfx.push({frame: from + labelAt, sound: 'ding', volume: 0.28});
+			// Lớp 1: Pre-cut cue (riser / whoosh-soft đặt sớm 8 frame trước khi cắt cảnh)
+			const preCut = beat.preCutSfx ?? recipe?.preCutSfx;
+			if (scenes.length > 1 && preCut && preCut !== 'none' && from >= 10) {
+				sfx.push({frame: from - 8, sound: preCut, volume: preCut === 'riser' ? 0.32 : 0.24});
+			}
+
+			// Lớp 2: Impact cue tại điểm vào scene
+			const chosenSfx = beat.sfx === 'none' ? null : (beat.sfx ?? recipe?.defaultSfx ?? autoSfxFor(scene, transition));
+			if (chosenSfx && chosenSfx !== 'none') {
+				sfx.push({frame: from, sound: chosenSfx, volume: chosenSfx === 'vine-boom' || chosenSfx === 'sub-drop' ? 0.65 : 0.42});
+			}
+
+			// Lớp 3: Micro-SFX theo cueFrames (tối đa 3 micro-SFX/scene) hoặc label ding
+			if (cueFrames && cueFrames.length > 0) {
+				const microSound: Sfx = scene === 'chat-bubble' ? 'typing' : scene === 'evidence-board' || scene === 'spotlight-redact' ? 'shutter' : 'tick';
+				cueFrames.slice(0, 3).forEach((cf) => {
+					if (cf > 2) sfx.push({frame: from + cf, sound: microSound, volume: 0.28});
+				});
+			} else if (label) {
+				sfx.push({frame: from + labelAt, sound: 'ding', volume: 0.26});
+			}
 		});
 	});
 
@@ -239,5 +347,5 @@ export const buildTimeline = (manifest: Manifest, durationInFrames: number): Tim
 		s.index = i;
 	});
 
-	return {scenes: kept, sfx: sfx.filter((e) => e.frame < durationInFrames), hookEnd};
+	return {scenes: kept, sfx: sfx.filter((e) => e.frame >= 0 && e.frame < durationInFrames), hookEnd};
 };

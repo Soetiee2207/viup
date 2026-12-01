@@ -2,6 +2,7 @@ import {eq} from 'drizzle-orm';
 import {notFound} from 'next/navigation';
 import {readStudioSettings, schema} from '@viup/core';
 import type {VideoSpec} from '@viup/video/types';
+import {listStylePacks} from '@viup/video/styles';
 import {StudioEditor} from '@/components/StudioEditor';
 import {getDb} from '@/lib/db';
 import {EDGE_VOICES, VIENEU_VOICES, listMusicTracks, listVoiceSamples} from '@/lib/studio';
@@ -28,6 +29,13 @@ export default async function StudioDetailPage({params}: {params: Promise<{id: s
 
 	const spec = (typeof row.spec === 'string' ? JSON.parse(row.spec) : row.spec) as VideoSpec;
 	const studio = readStudioSettings();
+	const stylePacks = listStylePacks().map((s) => ({
+		id: s.id,
+		name: s.name,
+		mood: s.mood,
+		captionPreset: s.captionPreset,
+		beatSync: s.beatSync,
+	}));
 
 	return (
 		<StudioEditor
@@ -39,6 +47,7 @@ export default async function StudioDetailPage({params}: {params: Promise<{id: s
 			edgeVoices={EDGE_VOICES}
 			voiceSamples={listVoiceSamples()}
 			musicTracks={listMusicTracks()}
+			stylePacks={stylePacks}
 		/>
 	);
 }

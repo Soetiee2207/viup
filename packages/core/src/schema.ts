@@ -76,7 +76,7 @@ export const posts = sqliteTable('posts', {
 	videoId: integer('video_id')
 		.notNull()
 		.references(() => videos.id),
-	platform: text('platform', {enum: ['tiktok']}).notNull(),
+	platform: text('platform', {enum: ['tiktok', 'youtube']}).notNull(),
 	externalId: text('external_id'),
 	url: text('url'),
 	status: text('status', {enum: ['scheduled', 'posted', 'failed']})

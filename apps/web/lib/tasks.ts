@@ -3,7 +3,7 @@ import {appendFileSync, mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {findRepoRoot} from '@viup/core';
 
-export type TaskType = 'render' | 'stills' | 'tts' | 'discover' | 'angles' | 'script' | 'drafts' | 'stats' | 'auth';
+export type TaskType = 'render' | 'stills' | 'tts' | 'discover' | 'angles' | 'script' | 'drafts' | 'stats' | 'auth' | 'visual-qa' | 'direct';
 export type TaskStatus = 'running' | 'done' | 'error' | 'cancelled';
 
 export type StudioTask = {

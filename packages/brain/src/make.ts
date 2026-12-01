@@ -16,6 +16,7 @@ import {discoverIdeas, listIdeas, nextIdea, planFormats, proposeAnglesFromInput}
 import {makeScript} from './pipeline.ts';
 import {sourceFromText, type Source} from './source.ts';
 import {crawlTrends, scrapeUrl} from './trends.ts';
+import {runVisualQa} from './visual-qa.ts';
 
 loadEnv();
 
@@ -23,8 +24,11 @@ const {values, positionals} = parseArgs({
 	allowPositionals: true,
 	options: {
 		format: {type: 'string', default: 'weird-mystery'},
+		style: {type: 'string'},
+		'single-pass': {type: 'boolean', default: false},
 		source: {type: 'string'},
 		'no-render': {type: 'boolean', default: false},
+		'visual-qa': {type: 'boolean', default: false},
 		stills: {type: 'boolean', default: false},
 		usage: {type: 'boolean', default: false},
 		trends: {type: 'boolean', default: false},
@@ -103,7 +107,7 @@ const aboutLine = (s: {name: string; scientificName?: string; where?: string}) =
 const produce = async (topic: string, format: string, day: string, sources?: Source[]) => {
 	let result;
 	try {
-		result = await makeScript(db, {topic, format, sources});
+		result = await makeScript(db, {topic, format, sources, stylePack: values.style, singlePass: values['single-pass']});
 	} catch (e) {
 		console.error(`✗ ${(e as Error).message}`);
 		return false;
@@ -117,6 +121,19 @@ const produce = async (topic: string, format: string, day: string, sources?: Sou
 		const why = result.draft.covered ? `Không qua QA sau ${result.attempts.length} lần viết` : 'Nguồn không đủ thông tin';
 		console.error(`✗ ${why} — bỏ chủ đề này (chi tiết: bảng scripts #${result.scriptId} trong DB).`);
 		return false;
+	}
+	if (values['visual-qa']) {
+		console.log('• Visual QA & Auto-Fix...');
+		const studioForQa = readStudioSettings();
+		const vqa = await runVisualQa(db, {...result.draft.spec, title: result.draft.title}, {
+			specFilePrefix: name,
+			tts: studioForQa.tts,
+			onLog: (l) => console.log(`  ${l}`),
+		});
+		result.draft.spec = vqa.spec;
+		writeFileSync(specPath, `${JSON.stringify({...vqa.spec, title: result.draft.title}, null, 2)}\n`);
+		await db.update(schema.scripts).set({spec: {...vqa.spec, title: result.draft.title}}).where(eq(schema.scripts.id, result.scriptId));
+		console.log(`  ${vqa.summary}`);
 	}
 	if (values['no-render']) return true;
 

@@ -1,0 +1,166 @@
+{
+  "title": "Vì sao 3h sáng não hay tự bịa ra âm thanh lạ?",
+  "hook": "BÍ MẬT LÚC 3H SÁNG",
+  "mood": "mystery",
+  "stylePack": "detective-noir",
+  "captionPreset": "mystery-glow",
+  "beatSync": true,
+  "lines": [
+    {
+      "text": "Bạn từng tỉnh giấc lúc ba giờ sáng và nghe rõ tiếng gõ cửa dù ở một mình chưa?",
+      "speaker": "host",
+      "emotion": "ngacnhien",
+      "delivery": "[thì thầm]",
+      "pose": "shock",
+      "camera": "zoom-punch",
+      "beats": [
+        {
+          "recipe": "hook-whisper-mystery",
+          "scene": "hook-slam",
+          "camera": "zoom-punch",
+          "transition": "glitch-cut",
+          "sfx": "glitch",
+          "visualData": {
+            "badge": "ĐỪNG HOẢNG LÚC 3H SÁNG"
+          }
+        },
+        {
+          "from": "nghe rõ tiếng",
+          "recipe": "setup-object-orbit",
+          "scene": "object-spotlight",
+          "camera": "dolly-in",
+          "transition": "iris",
+          "label": "TIẾNG ĐỘNG ẢO",
+          "props": [
+            {"icon": "door", "count": 1},
+            {"icon": "alarm-clock", "count": 1}
+          ],
+          "visualData": {
+            "badge": "HIỆN TƯỢNG CÓ THẬT"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Khoa học gọi đây là ảo giác chuyển pha giấc ngủ, xảy ra ở gần tám mươi phần trăm người trưởng thành.",
+      "speaker": "host",
+      "emotion": "nghingo",
+      "delivery": "[nghiêm túc]",
+      "pose": "point",
+      "camera": "dolly-in",
+      "beats": [
+        {
+          "recipe": "explainer-risk-meter",
+          "scene": "meter-gauge",
+          "camera": "closeup",
+          "transition": "zoom",
+          "label": "TỶ LỆ MẮC PHẢI",
+          "visualData": {
+            "badge": "THỐNG KÊ GIẤC NGỦ",
+            "meter": {
+              "label": "Tỷ lệ từng nghe âm thanh ảo khi ngủ",
+              "value": 78,
+              "max": 100,
+              "unit": "%",
+              "levelText": "RẤT PHỔ BIẾN"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "text": "Cơ chế cực kỳ đơn giản: mắt vẫn nhắm nhưng vỏ não thính giác lại thức trước cơ thể.",
+      "speaker": "host",
+      "emotion": "binhthuong",
+      "delivery": "[hào hứng]",
+      "pose": "think",
+      "camera": "handheld-breath",
+      "beats": [
+        {
+          "recipe": "explainer-causal-flow",
+          "scene": "flow-diagram",
+          "camera": "dolly-in",
+          "transition": "wipe-up",
+          "label": "CƠ CHẾ NÃO BỘ",
+          "visualData": {
+            "badge": "CHUỖI PHẢN ỨNG",
+            "flowSteps": [
+              {"title": "Thức nửa chừng", "note": "Cơ thể vẫn đang khóa vận động", "icon": "sleeping-face", "cueWord": "mắt vẫn"},
+              {"title": "Vỏ não bật sớm", "note": "Vùng thính giác tự khuếch đại nhiễu", "icon": "brain", "cueWord": "vỏ não"},
+              {"title": "Nghe tiếng giả", "note": "Não ghép thành tiếng gõ cửa rõ mồn một", "icon": "high-voltage", "cueWord": "thức trước"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "text": "Hồ sơ giấc ngủ cho thấy phòng càng yên tĩnh tuyệt đối thì não càng dễ tự phát tín hiệu bù vào.",
+      "speaker": "host",
+      "emotion": "nghingo",
+      "delivery": "[thì thầm]",
+      "pose": "hold-prop",
+      "camera": "dutch-tilt",
+      "beats": [
+        {
+          "recipe": "evidence-classified-dossier",
+          "scene": "spotlight-redact",
+          "camera": "dutch-tilt",
+          "transition": "whip-right",
+          "label": "HỒ SƠ GIẤC NGỦ",
+          "visualData": {
+            "badge": "GIẢI MÃ HỒ SƠ",
+            "dossier": {
+              "header": "HỒ SƠ #317 · ĐÊM KHUYA",
+              "lines": [
+                {"text": "Môi trường im lặng dưới 20 decibel", "redacted": false, "cueWord": "yên tĩnh"},
+                {"text": "Não mất tín hiệu âm thanh nền liên tục", "redacted": true, "cueWord": "tự phát"},
+                {"text": "Tự tạo xung âm thanh để kiểm tra an toàn", "redacted": true, "cueWord": "tín hiệu"}
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "text": "Nói cách khác, âm thanh đáng sợ đó thực chất là cách não bạn đang test loa lúc nửa đêm!",
+      "speaker": "host",
+      "emotion": "hoanghot",
+      "delivery": "[hào hứng]",
+      "pose": "mindblown",
+      "camera": "shake",
+      "beats": [
+        {
+          "recipe": "twist-mindblown-boom",
+          "scene": "mind-blown",
+          "camera": "shake",
+          "transition": "flash",
+          "sfx": "vine-boom",
+          "preCutSfx": "riser",
+          "visualData": {
+            "badge": "KHÔNG PHẢI MA ĐÂU!"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Bạn từng nghe thấy tiếng gì kỳ lạ nhất lúc nửa đêm? Kể dưới bình luận xem có trùng ai không!",
+      "speaker": "host",
+      "emotion": "vui",
+      "delivery": "[cười]",
+      "pose": "point",
+      "camera": "dolly-out",
+      "beats": [
+        {
+          "recipe": "cta-debate-question",
+          "scene": "debate-cta",
+          "camera": "dolly-out",
+          "transition": "wipe-up",
+          "visualData": {
+            "badge": "CHIA SẺ NGAY",
+            "ctaQuestion": "Bạn từng nghe âm thanh lạ nào lúc 3h sáng chưa?"
+          }
+        }
+      ]
+    }
+  ]
+}
