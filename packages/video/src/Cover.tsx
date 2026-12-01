@@ -1,13 +1,10 @@
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {Background} from './Background';
-import {Character} from './Character';
-import {TalkingProp} from './Prop';
-import {ACCENT, displayText, type CrabConfig} from './Scene';
-import {hasOwnFace} from './timeline';
-import type {Guest} from './types';
+import {HumanCharacter, SideCharacter} from './rig';
+import {ACCENT, CORAL, displayText} from './scenes/shared';
+import type {Guest, Mood} from './types';
 
-// Bỏ emoji/hashtag khỏi tiêu đề để chữ trên ảnh bìa sạch
 export const coverText = (title: string) =>
 	title
 		.replace(/#\S+/g, '')
@@ -15,21 +12,25 @@ export const coverText = (title: string) =>
 		.replace(/\s+/g, ' ')
 		.trim();
 
-// Ảnh bìa: câu hỏi to ở trên, cua lớn ở dưới (+ nhân vật khách nếu có).
-// Lưới hồ sơ TikTok cắt ảnh còn ~3:4 ở giữa (bỏ ~240px trên/dưới) -> chữ và mặt cua nằm trong y≈260–1680.
-export const Cover: React.FC<{title: string; crab: CrabConfig; guest?: Guest | null}> = ({title, crab, guest}) => {
+// Ảnh bìa TikTok (khung 0–1): chữ ở y≈270 và nhân vật ở giữa dưới để không bị crop trong lưới 3:4 của TikTok Profile.
+export const Cover: React.FC<{title: string; mood?: Mood; guest?: Guest | null}> = ({
+	title,
+	mood = 'mystery',
+	guest,
+}) => {
 	const text = coverText(title);
-	const fontSize = text.length > 50 ? 92 : text.length > 36 ? 104 : text.length > 24 ? 120 : 140;
+	const fontSize = text.length > 50 ? 86 : text.length > 36 ? 98 : text.length > 24 ? 112 : 128;
+
 	return (
 		<AbsoluteFill>
-			<Background kind="burst" emotion="binhthuong" seed={7} />
+			<Background kind="spotlight" mood={mood} emotion="ngacnhien" seed={7} />
 			<div
 				style={{
 					...displayText,
 					position: 'absolute',
-					top: 270,
-					left: 60,
-					right: 60,
+					top: 265,
+					left: 64,
+					right: 64,
 					fontSize,
 					textTransform: 'uppercase',
 				}}
@@ -37,21 +38,32 @@ export const Cover: React.FC<{title: string; crab: CrabConfig; guest?: Guest | n
 				{text}
 				<div style={{margin: '24px auto 0', height: 12, width: 220, borderRadius: 6, background: ACCENT}} />
 			</div>
-			{guest && (
-				<TalkingProp
-					icon={guest.icon}
-					size={500}
-					face={!hasOwnFace(guest.icon)}
-					emotion="vui"
-					talk={0}
-					enter={30}
-					seed="guest"
-					style={{position: 'absolute', left: 560, top: 940}}
-				/>
+			<div
+				style={{
+					position: 'absolute',
+					left: '50%',
+					top: 1050,
+					width: 680,
+					height: 680,
+					borderRadius: '50%',
+					background: `radial-gradient(circle, ${CORAL}38 0%, transparent 68%)`,
+					transform: 'translate(-50%, -50%)',
+				}}
+			/>
+			{guest ? (
+				<>
+					<div style={{position: 'absolute', left: 35, top: 820}}>
+						<HumanCharacter width={560} emotion="ngacnhien" pose="shock" talk={0} lineFrame={20} lookX={0.5} />
+					</div>
+					<div style={{position: 'absolute', right: 35, top: 820}}>
+						<SideCharacter guest={guest} width={520} emotion="vui" pose="idle" talk={0} lineFrame={20} active />
+					</div>
+				</>
+			) : (
+				<div style={{position: 'absolute', left: 220, top: 760}}>
+					<HumanCharacter width={640} emotion="ngacnhien" pose="shock" talk={0} lineFrame={20} />
+				</div>
 			)}
-			<div style={{position: 'absolute', left: guest ? -20 : 90, top: 960}}>
-				<Character image={crab.image} width={900} face={crab.face} emotion="ngacnhien" talk={0} lineFrame={30} />
-			</div>
 		</AbsoluteFill>
 	);
 };

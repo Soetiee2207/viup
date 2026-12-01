@@ -1,6 +1,6 @@
 // Công cụ icon minh hoạ (Fluent Emoji Flat, MIT):
-//   node scripts/icons.ts search heart     -> tìm tên icon
-//   node scripts/icons.ts sync             -> trích icon mà public/manifest.json dùng ra public/icons/*.svg
+//   node scripts/icons.ts search heart -> tìm tên icon
+//   node scripts/icons.ts sync         -> trích icon mà public/manifest.json dùng ra public/icons/*.svg
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 
@@ -24,19 +24,20 @@ if (command === 'search') {
 	console.log(hits.length ? hits.join('\n') : 'Không tìm thấy icon nào');
 } else if (command === 'sync') {
 	const manifest = JSON.parse(readFileSync('public/manifest.json', 'utf8'));
-	type Props = {icon: string}[] | undefined;
-	const used = new Set<string>(
-		manifest.lines.flatMap((l: {props?: Props; beats?: {props?: Props}[]}) =>
-			[l.props, ...(l.beats ?? []).map((b) => b.props)].flatMap((ps) => (ps ?? []).map((p) => p.icon)),
-		),
-	);
-	// Nhân vật khách (cảnh đối thoại + ảnh bìa) có thể không nằm trong props của câu nào
-	if (manifest.guest?.icon) used.add(manifest.guest.icon);
-	const missing = [...used].filter((n) => !set.icons[n]);
-	if (missing.length) {
-		console.error(`Icon không tồn tại: ${missing.join(', ')} — tìm tên đúng bằng: node scripts/icons.ts search <từ khoá>`);
-		process.exit(1);
+	const used = new Set<string>();
+	const add = (icon?: string) => {
+		if (icon && set.icons[icon]) used.add(icon);
+	};
+	for (const line of manifest.lines ?? []) {
+		for (const p of line.props ?? []) add(p.icon);
+		for (const b of line.beats ?? []) {
+			for (const p of b.props ?? []) add(p.icon);
+			for (const c of b.visualData?.cards ?? []) add(c.icon);
+			add(b.visualData?.compare?.leftIcon);
+			add(b.visualData?.compare?.rightIcon);
+		}
 	}
+	add(manifest.guest?.icon);
 	mkdirSync('public/icons', {recursive: true});
 	for (const name of used) writeFileSync(`public/icons/${name}.svg`, toSvg(name));
 	console.log(`Đã trích ${used.size} icon -> public/icons/`);

@@ -1,81 +1,38 @@
 # viup
 
-> Tool **tự động 100%** làm video Short hoạt hình 2D tiếng Việt cho kênh **Crab vibe** (mascot: chú cua Cự Giải): tự chọn chủ đề → viết kịch bản → tự kiểm duyệt → giọng đọc → dựng video → đẩy nháp lên TikTok + YouTube → thống kê hiệu quả.
+> Studio sản xuất video ngắn TikTok 9:16 hoạt hình **2D thuần code** (nhân vật người 2D cách điệu SVG Rig + GSAP/Remotion) tiếng Việt cho ngách Gen Z: **Bí ẩn & Điều lạ · Tâm lý học đen · Sự thật khó tin · Lore & Trend Internet**.
 
-## Giới thiệu
+## Kiến trúc hiện tại
 
-Máy tự chạy mỗi ngày (7:00 và 15:30), làm **3 video/ngày**, dọc **9:16, dài khoảng 30–60 giây**. Không có bước duyệt tay; mọi nội dung AI đều phải qua QA tự động. Người dùng chỉ việc mở app TikTok hoặc YouTube Studio và bấm **Đăng** vào giờ mình muốn.
+1. **Radar Ý Tưởng (`/ideas`)**: Quét trend thật từ Reddit (`Arctic Shift`), Google Trends VN RSS, Google News VN RSS, Wikipedia Unusual, hoặc nhập chủ đề / dán link bất kỳ để AI tách 3 góc kịch bản.
+2. **Biên kịch VideoSpec v2 (`@viup/brain`)**: Gọi trực tiếp **`agy` CLI** (mặc định `gemini-4-hydrogen-medium`, không cần Gemini REST API Key) với vòng QA tự kiểm duyệt.
+3. **Lồng tiếng GPU CUDA (`tools/tts/`)**: **VieNeu-TTS** (mặc định, preset + emotion inline) và **F5-TTS Vietnamese** (Voice Cloning từ mẫu `.wav`/`.mp3`), word alignment bằng `faster-whisper` CUDA, mastering `-14 LUFS`, fallback `edge-tts`.
+4. **Engine 2D thuần code (`@viup/video`)**: Nhân vật người 2D SVG Rig có khớp + lip-sync + 12 hoạt cảnh kể chuyện (`hook-slam`, `evidence-board`, `map-pin`, `timeline`, `stat-reveal`, `split-compare`, `chat-bubble`, `dialogue-stage`, `object-spotlight`, `mind-blown`, `debate-cta`, `narrator-stage`), phụ đề pop theo từng từ trong **TikTok Safe-Zone**, encode **NVIDIA `h264_nvenc`** (`libx264` fallback).
+5. **Dark TikTok Creator Studio (`apps/web`)**: Next.js 16 + Tailwind CSS v4 trên `http://127.0.0.1:3210` với 5 khu vực: Tổng quan (`/`), Radar Ý Tưởng (`/ideas`), Trạm Kịch Bản & Storyboard Stills (`/studio/[id]`), Thư Viện Video 9:16 có TikTok Safe-Zone Overlay (`/videos`), và Cài Đặt agy/TTS/OAuth (`/settings`).
 
-Có 2 định dạng nội dung (tỉ lệ chỉnh được trong app, mặc định 60/40):
+## Bắt đầu nhanh
 
-| Định dạng | Kiểu video | Nguồn |
-|---|---|---|
-| `fun-fact`: sự thật thú vị | **Kể chuyện**: Cua nói chuyện với một nhân vật khách được nhân hoá (vd hạt mưa, con mèo), 2 giọng. Chủ đề là bí ẩn đời thường. Video phải nói rõ tên, ở đâu và một con số. | Wikipedia (vi + en) |
-| `zodiac`: cung hoàng đạo | Cua kể một mình, có gọi tên cung và ngày sinh | LLM, không cần nguồn |
-
-## Pipeline
-
-```
-Kho ý tưởng (Gemini brainstorm + chấm + chống trùng)
-  → Nguồn Wikipedia → Viết kịch bản (Gemini, JSON) → Kiểm tra bằng code → QA bằng LLM (viết lại ≤ 2 lần)
-  → Giọng đọc edge-tts (mốc từng từ) → Dựng video bằng code (Remotion) → videos/<ngày>/N-slug.mp4 + .txt caption
-  → Nháp TikTok + YouTube riêng tư → Thống kê lượt xem / giờ đăng
-```
-
-## Chi phí ≈ 0đ
-
-| Phần | Dùng gì |
-|---|---|
-| Kịch bản, ý tưởng, QA, hashtag | Gemini API free tier (AI Studio) |
-| Giọng đọc | edge-tts (giọng Microsoft, miễn phí) |
-| Hoạt hình | Code: Remotion + icon Fluent Emoji (MIT), nhân vật cua vẽ 1 lần bằng Gemini app |
-| Nhạc nền, SFX | Tự tổng hợp bằng code nên không dính bản quyền |
-| Chạy hằng ngày | systemd timer trên máy nhà |
-
-Gói Google AI Pro **không có API**, nên chỉ dùng tay một lần để vẽ nhân vật ([docs/GEMINI_PROMPTS.md](docs/GEMINI_PROMPTS.md)).
-
-## Bắt đầu
-
-Cần Node.js ≥ 23, [uv](https://docs.astral.sh/uv/) và ffmpeg. Thêm `GEMINI_API_KEY=...` vào file `.env` (xem [docs/SETUP_APIS.md](docs/SETUP_APIS.md)).
+Cần Node.js ≥ 22, [uv](https://docs.astral.sh/uv/), `agy` CLI (đã đăng nhập) và `ffmpeg` (hỗ trợ `h264_nvenc` nếu dùng GPU NVIDIA).
 
 ```bash
 npm install
-npm run make -- "vì sao mèo thích hộp giấy"   # làm thử 1 video
-npm run daily:install                          # hẹn giờ chạy hằng ngày 7:00 + 15:30
-npm run app:install                            # cài app desktop "viup" (http://localhost:3210)
+npm run test:agy                                   # kiểm tra kết nối agy CLI
+npm run dev -w @viup/web                           # mở Web Studio tại http://127.0.0.1:3210
+npm run make -- "chủ đề" --format dark-psych       # hoặc tạo video qua CLI
+npm run stills -w @viup/video -- out/specs/1-*.json # chụp preview từng cảnh trước khi render full
 ```
 
-Các lệnh còn lại xem trong [CLAUDE.md](CLAUDE.md).
+Xem danh sách lệnh đầy đủ tại [CLAUDE.md](CLAUDE.md) và chi tiết lộ trình nâng cấp tại [docs/HYDROGEN_PLAN.md](docs/HYDROGEN_PLAN.md).
 
-## Cấu trúc
+## Cấu trúc thư mục
 
 | Thư mục | Vai trò |
 |---|---|
-| `packages/brain` | Chủ đề → kịch bản (VideoSpec): ý tưởng, nguồn, viết, QA, caption ([README](packages/brain/README.md)) |
-| `packages/video` | Scene engine Remotion: VideoSpec → MP4 1080×1920 ([README](packages/video/README.md)) |
-| `packages/publish` | YouTube / TikTok: OAuth, upload nháp, lấy số liệu |
-| `packages/core` | SQLite + Drizzle, hàng đợi job, đọc thư mục `videos/` |
-| `worker` | `daily.ts` chạy hằng ngày (làm video → đẩy nháp → số liệu) |
-| `apps/web` | App viup: video theo ngày, Thống kê, Ý tưởng, Cài đặt, Nhật ký |
-| `tools/` | TTS (edge-tts), nhạc/SFX, xoá nền ảnh |
-| `site/` | Trang chủ, Privacy, Terms trên GitHub Pages (phục vụ audit) |
-
-## Trạng thái (2026-10-19)
-
-- [x] Phase 0: monorepo, DB, hàng đợi job.
-- [x] Phase 1: scene engine (cắt cảnh nhanh, đồ vật biết nói, máy quay, SFX, phụ đề từng từ).
-- [x] Phase 2: brain (viết + QA tự động).
-- [x] Phase 3: kho ý tưởng, `make --auto`.
-- [x] Phase 4: chạy hằng ngày bằng systemd timer.
-- [x] Phase 5: app desktop viup.
-- [~] Phase 6: tự đẩy **nháp** TikTok + YouTube riêng tư; người dùng bấm đăng. Facebook đăng tay (tài khoản quá mới để đăng ký Meta developer).
-- [~] Phase 7: trang Thống kê (lượt xem theo giờ đăng và theo định dạng). Số liệu TikTok cần bật Display API. Chưa tự học lại vào prompt.
-- [x] 2026-10-19: fun-fact chuyển sang kiểu **kể chuyện có nhân vật khách**.
-
-Chi tiết: [docs/PLAN.md](docs/PLAN.md).
-
-## Lưu ý chính sách nền tảng
-
-- **YouTube** hạn chế kiếm tiền với nội dung "sản xuất hàng loạt". Kênh giảm rủi ro bằng: mascot riêng, kịch bản viết lại (QA chống chép nguyên văn), không đăng quá dày.
-- **Gắn nhãn nội dung AI** khi đăng (file caption có nhắc).
-- **Bản quyền:** chỉ dùng nguồn làm thông tin; nhạc và SFX tự tổng hợp; icon có license MIT.
+| `packages/core` | SQLite (`@libsql/client`) + Drizzle, hàng đợi job, đọc `videos/` & `data/studio.json` |
+| `packages/brain` | `agy.ts`, `trends.ts`, `source.ts`, `write.ts`, `validate.ts`, `qa.ts`, `pipeline.ts`, `captions.ts`, `make.ts` |
+| `packages/video` | Remotion 4 + GSAP + 2D SVG Rig + 12 scenes + Safe-Zone `Subtitle.tsx` + `scripts/render.ts` |
+| `packages/publish` | TikTok OAuth, đẩy video vào Nháp (Drafts), đồng bộ thống kê |
+| `apps/web` | Dark TikTok Creator Studio (Next.js 16 + Tailwind CSS v4 + `lucide-react`) |
+| `tools/tts` | Python `uv` workspace: VieNeu-TTS, F5-TTS VN, Edge-TTS, `faster-whisper` aligner, FFmpeg master |
+| `tools/music` | Bộ tạo nhạc nền & SFX thuần Python (`whoosh`, `vine-boom`, `riser`, `glitch`, `typing`, `record-scratch`) |
+| `site/` | Trang chủ, Privacy Policy, Terms of Service trên GitHub Pages cho TikTok App Review |

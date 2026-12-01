@@ -1,38 +1,34 @@
-// Từ chủ đề ra MP4, không chạm tay:
-//   npm run make -- "bạch tuộc có 3 trái tim"                  -> nguồn Wikipedia -> kịch bản -> QA -> giọng -> MP4
-//   npm run make -- "3 cung dễ ghen nhất" --format zodiac
-//   npm run make -- "chủ đề" --source ghi-chu.txt --no-render   -> tự đưa nguồn, chỉ ra spec.json
-//   npm run make -- "chủ đề" --date 2026-10-20                 -> xếp vào ngày đăng cụ thể
-//   npm run make -- --auto [--days 3] [--ahead 1]               -> tự chọn chủ đề, làm đủ video cho ngày còn thiếu (Phase 3);
-//                                                                 --ahead N: không làm cho ngày xa hơn hôm nay + N
-//   npm run make -- --ideas [--discover]                        -> xem (hoặc sinh thêm) kho ý tưởng
-//   npm run make -- --usage                                     -> xem đã dùng bao nhiêu lượt Gemini
-// Video ra thư mục videos/<ngày đăng>/ kèm file .txt (tiêu đề, caption từng nền tảng).
-// Không ghi --date thì tự xếp vào ngày gần nhất (từ hôm nay) còn chưa đủ số video/ngày
-// (VIUP_PER_DAY trong .env, không có thì lấy videosPerDay của kênh, mặc định 3).
+// Từ chủ đề ra MP4 TikTok:
+//   npm run make -- "vì sao 3h sáng hay nghĩ lung tung" [--format dark-psych] [--date YYYY-MM-DD] [--no-render] [--stills]
+//   npm run make -- --auto [--days 1]
+//   npm run make -- --ideas [--discover]
+//   npm run make -- --usage
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import {parseArgs} from 'node:util';
 import {eq} from 'drizzle-orm';
-import {createDb, ensureDefaultChannel, findRepoRoot, loadEnv, migrateDb, schema} from '@viup/core';
+import {createDb, ensureDefaultChannel, findRepoRoot, loadEnv, migrateDb, readStudioSettings, schema} from '@viup/core';
+import {usage} from './agy.ts';
 import {captionText, suggestHooks} from './captions.ts';
 import {FORMATS} from './formats.ts';
-import {usage} from './gemini.ts';
-import {discoverIdeas, listIdeas, nextIdea, planFormats} from './ideas.ts';
+import {discoverIdeas, listIdeas, nextIdea, planFormats, proposeAnglesFromInput} from './ideas.ts';
 import {makeScript} from './pipeline.ts';
 import {sourceFromText, type Source} from './source.ts';
+import {crawlTrends, scrapeUrl} from './trends.ts';
 
 loadEnv();
 
 const {values, positionals} = parseArgs({
 	allowPositionals: true,
 	options: {
-		format: {type: 'string', default: 'fun-fact'},
+		format: {type: 'string', default: 'weird-mystery'},
 		source: {type: 'string'},
 		'no-render': {type: 'boolean', default: false},
 		stills: {type: 'boolean', default: false},
 		usage: {type: 'boolean', default: false},
+		trends: {type: 'boolean', default: false},
+		angles: {type: 'boolean', default: false},
 		date: {type: 'string'},
 		auto: {type: 'boolean', default: false},
 		days: {type: 'string', default: '1'},
@@ -48,18 +44,33 @@ await ensureDefaultChannel(db);
 const [channel] = await db.select().from(schema.channels).limit(1);
 
 if (values.usage) {
-	for (const u of await usage(db)) console.log(`${u.model}: ${u.day}/${u.rpd} lượt hôm nay${u.exhausted ? ' (Google báo đã hết)' : ''}, ${u.minute}/${u.rpm} lượt trong 1 phút`);
+	for (const u of await usage(db)) console.log(`${u.model}: ${u.day} lượt thành công, ${u.errors} lỗi hôm nay`);
+	process.exit(0);
+}
+
+if (values.trends) {
+	const {items, errors} = await crawlTrends({perSource: 5});
+	for (const e of errors) console.warn(`⚠ ${e}`);
+	for (const item of items) console.log(`[${item.origin}] (${item.sourceLabel}) ${item.title}\n   ${item.url}`);
+	console.log(`\nTổng: ${items.length} mục từ nguồn thật.`);
 	process.exit(0);
 }
 
 if (values.ideas) {
-	if (values.discover) for (const f of Object.keys(FORMATS)) console.log(`• ${f}: thêm ${await discoverIdeas(db, {format: f})} ý tưởng`);
-	for (const i of await listIdeas(db)) console.log(`${String(i.id).padStart(4)}  ${i.format.padEnd(8)} ${(i.score ?? 0).toFixed(1).padStart(4)}  ${i.status === 'selected' ? '[đang làm] ' : ''}${i.title}`);
+	if (values.discover) {
+		console.log('• Đang quét Reddit, Google Trends VN & Wikipedia Unusual...');
+		const {items, errors} = await crawlTrends({perSource: 6});
+		for (const e of errors) console.warn(`  ⚠ ${e}`);
+		console.log(`  Đã thu ${items.length} tin/bài thô.`);
+		for (const f of Object.keys(FORMATS)) console.log(`• ${f}: thêm ${await discoverIdeas(db, {format: f, rawTrends: items})} ý tưởng`);
+	}
+	for (const i of await listIdeas(db))
+		console.log(`${String(i.id).padStart(4)}  ${i.format.padEnd(14)} ${(i.score ?? 0).toFixed(1).padStart(4)}  ${i.status === 'selected' ? '[đang làm] ' : ''}${i.title}`);
 	process.exit(0);
 }
 
 if (values.date && !/^\d{4}-\d{2}-\d{2}$/.test(values.date)) {
-	console.log('--date phải có dạng YYYY-MM-DD, vd 2026-10-20');
+	console.log('--date phải có dạng YYYY-MM-DD, vd 2026-12-01');
 	process.exit(1);
 }
 
@@ -78,7 +89,6 @@ const slug = (s: string) =>
 		.replace(/^-|-$/g, '')
 		.slice(0, 40);
 
-// Ngày theo giờ máy (YYYY-MM-DD); thư mục ngày đăng: videos/2026-10-16/1-chu-de.mp4
 const localDate = (d: Date) => d.toLocaleDateString('sv');
 const countOn = (day: string) => (existsSync(join(videosDir, day)) ? readdirSync(join(videosDir, day)).filter((f) => f.endsWith('.mp4')).length : 0);
 const nextOpenDay = () => {
@@ -87,8 +97,6 @@ const nextOpenDay = () => {
 	return localDate(d);
 };
 
-// 1 chủ đề -> kịch bản (QA) -> MP4 trong videos/<day>/. Trả về false nếu chủ đề bị bỏ.
-// Dòng thông tin cơ bản cho mô tả: 📌 Hoa xác thối (Amorphophallus titanum) — rừng mưa Sumatra, Indonesia
 const aboutLine = (s: {name: string; scientificName?: string; where?: string}) =>
 	s.name && (s.scientificName || s.where) ? `📌 ${s.name}${s.scientificName ? ` (${s.scientificName})` : ''}${s.where ? ` — ${s.where}` : ''}` : '';
 
@@ -117,10 +125,28 @@ const produce = async (topic: string, format: string, day: string, sources?: Sou
 	const out = join(dayDir, `${base}.mp4`);
 	console.log('• Render...');
 	mkdirSync(dayDir, {recursive: true});
-	const r = spawnSync('node', ['scripts/render.ts', specPath, ...(values.stills ? ['--stills'] : ['--out', out])], {cwd: videoDir, stdio: 'inherit'});
+	const studio = readStudioSettings();
+	const r = spawnSync(
+		'node',
+		[
+			'scripts/render.ts',
+			specPath,
+			...(values.stills ? ['--stills'] : ['--out', out]),
+			'--engine',
+			studio.tts.engine,
+			'--voice',
+			studio.tts.voice,
+			'--device',
+			studio.tts.device,
+			'--hwaccel',
+			studio.render.hwaccel,
+			...(studio.tts.refAudio ? ['--ref-audio', studio.tts.refAudio] : []),
+		],
+		{cwd: videoDir, stdio: 'inherit'},
+	);
 	if (r.status !== 0) throw new Error(`Render lỗi (mã ${r.status})`);
 	if (values.stills) {
-		console.log(`✓ Xem nhanh: packages/video/out/stills/sheet.png`);
+		console.log('✓ Xem nhanh: packages/video/out/stills/sheet.png');
 		return true;
 	}
 
@@ -135,7 +161,6 @@ const produce = async (topic: string, format: string, day: string, sources?: Sou
 };
 
 if (values.auto) {
-	// Mỗi ô trống thử tối đa 4 ý tưởng (fun-fact có thể bị bỏ vì Wikipedia không có nguồn)
 	let made = 0;
 	let short = false;
 	for (let n = 0; n < Number(values.days); n++) {
@@ -148,6 +173,7 @@ if (values.auto) {
 		const plan = planFormats(channel.formats, missing);
 		console.log(`\n=== Ngày ${day}: cần thêm ${missing} video (${Object.entries(plan).map(([f, k]) => `${f} ×${k}`).join(', ')}) ===`);
 		for (const [format, k] of Object.entries(plan)) {
+			if (!FORMATS[format]) continue;
 			for (let slot = 0; slot < k; slot++) {
 				let ok = false;
 				for (let tries = 0; tries < 4 && !ok; tries++) {
@@ -155,9 +181,11 @@ if (values.auto) {
 					if (!idea) break;
 					console.log(`\n--- [${format}] ${idea.title} (điểm ${idea.score?.toFixed(1)}) ---`);
 					try {
-						ok = await produce(idea.title, format, day);
+						const ideaSources: Source[] | undefined = idea.sourceText
+							? [{title: idea.title, url: idea.sourceUrl ?? 'trend', text: idea.sourceText}]
+							: undefined;
+						ok = await produce(idea.title, format, day, ideaSources);
 					} catch (e) {
-						// Lỗi render (thường do edge-tts), không phải lỗi ý tưởng: trả ý tưởng về kho, bỏ ô này, làm tiếp ô sau
 						console.error(`✗ ${(e as Error).message} — "${idea.title}" để lần chạy sau`);
 						await db.update(schema.ideas).set({status: 'new'}).where(eq(schema.ideas.id, idea.id));
 						break;
@@ -170,23 +198,38 @@ if (values.auto) {
 				}
 			}
 		}
-		if (countOn(day) < perDay) break; // thiếu (thường do hết hạn mức) -> dừng, lần sau chạy tiếp
+		if (countOn(day) < perDay) break;
 	}
-	console.log(`\nĐã làm ${made} video. Hạn mức Gemini:`);
-	for (const u of await usage(db)) console.log(`  ${u.model}: ${u.day}/${u.rpd} lượt hôm nay`);
+	console.log(`\nĐã làm ${made} video. Thống kê agy CLI hôm nay:`);
+	for (const u of await usage(db)) console.log(`  ${u.model}: ${u.day} lượt thành công, ${u.errors} lỗi`);
 	process.exit(short ? 2 : 0);
 }
 
 const topic = positionals.join(' ').trim();
 if (!topic) {
-	console.log('Cách dùng: npm run make -- "chủ đề" [--format fun-fact|zodiac] [--date YYYY-MM-DD] [--source nguon.txt] [--no-render] [--stills]');
-	console.log('           npm run make -- --auto [--days N]   |   npm run make -- --ideas [--discover]   |   npm run make -- --usage');
+	console.log(`Cách dùng: npm run make -- "chủ đề hoặc URL" [--format ${Object.keys(FORMATS).join('|')}] [--angles] [--date YYYY-MM-DD] [--source nguon.txt] [--no-render] [--stills]`);
+	console.log('           npm run make -- --trends   |   npm run make -- --ideas [--discover]   |   npm run make -- --auto [--days N]   |   npm run make -- --usage');
 	process.exit(1);
 }
-const ok = await produce(
-	topic,
-	values.format,
-	values.date ?? nextOpenDay(),
-	values.source ? sourceFromText(readFileSync(values.source, 'utf8'), values.source) : undefined,
-);
+if (values.angles) {
+	console.log(`• Đang phân tích & tìm nguồn cho: ${topic}`);
+	const res = await proposeAnglesFromInput(db, topic, values.format);
+	console.log(`\nTóm tắt nguồn:\n${res.subjectSummary}\n`);
+	res.angles.forEach((a, idx) => {
+		console.log(`${idx + 1}. [${a.pillar}] ${a.title} (Curiosity ${a.curiosityGap}/5)`);
+		console.log(`   Hook: ${a.hook}`);
+		console.log(`   Angle: ${a.angle}`);
+		console.log(`   Visual 2D: ${a.visualPlan}\n`);
+	});
+	process.exit(0);
+}
+let resolvedSources = values.source ? sourceFromText(readFileSync(values.source, 'utf8'), values.source) : undefined;
+let resolvedTopic = topic;
+if (!resolvedSources && /^https?:\/\//i.test(topic)) {
+	console.log(`• Đang lấy nội dung từ URL: ${topic}`);
+	const scraped = await scrapeUrl(topic);
+	resolvedSources = [{title: scraped.title, url: scraped.url, text: scraped.text}];
+	resolvedTopic = scraped.title || topic;
+}
+const ok = await produce(resolvedTopic, values.format, values.date ?? nextOpenDay(), resolvedSources);
 process.exit(ok ? 0 : 2);

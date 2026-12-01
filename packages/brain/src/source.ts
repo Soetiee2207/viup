@@ -1,11 +1,10 @@
-// Lấy văn bản nguồn cho chủ đề từ Wikipedia (miễn phí, không cần key) để AI viết đúng sự thật và QA đối chiếu.
-// Bài tiếng Việt + bài tiếng Anh tương ứng (thường chi tiết hơn).
+// Tìm kiếm thông tin nguồn trên Wikipedia (miễn phí) để AI viết đúng sự thật và QA đối chiếu.
 import type {Db} from '@viup/core';
-import {generateJson, models} from './gemini.ts';
+import {generateJson} from './agy.ts';
 
 export type Source = {title: string; url: string; text: string};
 
-const UA = {'user-agent': 'viup/0.1 (https://soetiee2207.github.io/viup/)'};
+const UA = {'user-agent': 'viup/0.2 (TikTok Studio)'};
 const MAX_CHARS = {vi: 8_000, en: 16_000};
 
 const api = async (lang: string, params: Record<string, string>) => {
@@ -22,7 +21,6 @@ const search = async (lang: string, query: string): Promise<string | null> => {
 	return d.query?.search?.[0]?.title ?? null;
 };
 
-// Giữ phần mở đầu + các mục chứa nhiều từ khoá nhất (bài dài như "Flamingo" ~50k ký tự)
 const focus = (text: string, keywords: string[], max: number) => {
 	if (text.length <= max) return text;
 	const sections = text.split(/\n(?===+ )/);
@@ -51,7 +49,6 @@ const article = async (lang: 'vi' | 'en', title: string, keywords: string[]) => 
 	const page = d.query?.pages?.[0];
 	if (!page?.extract) return null;
 	const text = page.extract
-		// Bỏ các mục không có nội dung hữu ích
 		.split(/\n== (?:Xem thêm|Tham khảo|Chú thích|Liên kết ngoài|See also|References|Notes|External links|Further reading) ==[\s\S]*/)[0]
 		.replace(/\n{3,}/g, '\n\n');
 	return {
@@ -62,19 +59,17 @@ const article = async (lang: 'vi' | 'en', title: string, keywords: string[]) => 
 	};
 };
 
-// Tìm thẳng bằng câu chủ đề dễ ra bài sai ("vì sao hồng hạc màu hồng" -> bài "Hồng (màu)"),
-// nên nhờ model lite (rẻ) đoán tên bài Wikipedia nói về đối tượng chính trước
 const pickTitles = (db: Db, topic: string) =>
 	generateJson<{vi: string; en: string; query: string; keywords: string[]}>(db, {
-		system: 'Bạn chọn bài Wikipedia phù hợp nhất để tìm hiểu một chủ đề video. Trả về tên bài (đối tượng chính của chủ đề), không phải câu hỏi, một cụm tìm kiếm tiếng Anh cụ thể cho đúng câu hỏi, và 4–8 từ khoá (cả tiếng Việt và tiếng Anh) để tìm đoạn liên quan trong bài.',
+		tier: 'low',
+		system:
+			'Bạn chọn bài Wikipedia phù hợp nhất để kiểm chứng một chủ đề video. Trả về tên bài (đối tượng chính của chủ đề), cụm tìm kiếm tiếng Anh cụ thể cho đúng câu hỏi, và 4–8 từ khoá (tiếng Việt và tiếng Anh).',
 		prompt: `Chủ đề: ${topic}\nVí dụ: "vì sao hồng hạc có màu hồng" -> {"vi": "Hồng hạc", "en": "Flamingo", "query": "flamingo pink color diet", "keywords": ["màu hồng", "sắc tố", "thức ăn", "pink", "carotenoid", "diet", "color"]}`,
 		schema: {
 			type: 'object',
 			properties: {vi: {type: 'string'}, en: {type: 'string'}, query: {type: 'string'}, keywords: {type: 'array', items: {type: 'string'}}},
 			required: ['vi', 'en', 'query', 'keywords'],
 		},
-		temperature: 0,
-		models: [...models()].reverse(),
 	});
 
 export const findSource = async (db: Db, topic: string): Promise<Source[]> => {
@@ -83,15 +78,12 @@ export const findSource = async (db: Db, topic: string): Promise<Source[]> => {
 	const viTitle = (await search('vi', guess.vi)) ?? (await search('vi', topic));
 	const vi = viTitle ? await article('vi', viTitle, guess.keywords) : null;
 	if (vi) out.push(vi);
-	// Tên AI đoán thường là bài chính ("Flamingo"); liên kết từ bài tiếng Việt có khi trỏ bài hẹp hơn ("Phoenicopterus")
 	const enTitle = (await search('en', guess.en)) ?? vi?.en;
 	const en = enTitle ? await article('en', enTitle, guess.keywords) : null;
 	if (en) out.push(en);
-	// Bài chính có khi không nói tới chi tiết được hỏi ("mèo sợ dưa chuột") -> tìm thêm theo cụm cụ thể
 	const extraTitle = await search('en', guess.query);
 	if (extraTitle && extraTitle !== en?.title) {
 		const extra = await article('en', extraTitle, guess.keywords);
-		// Chỉ nhận khi bài thật sự nhắc tới ≥ 2 từ khoá (tìm kiếm hay trả bài không liên quan)
 		const hits = extra ? guess.keywords.filter((k) => extra.text.toLowerCase().includes(k.toLowerCase())).length : 0;
 		if (extra && hits >= 2) out.push({...extra, text: extra.text.slice(0, 8_000)});
 	}

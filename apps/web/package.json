@@ -9,10 +9,15 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@viup/brain": "*",
     "@viup/core": "*",
     "@viup/publish": "*",
-    "next": "16.4.0",
+    "@viup/video": "*",
+    "lucide-react": "^1.84.0",
+    "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "tailwindcss": "^4.3.5"
   }
 }

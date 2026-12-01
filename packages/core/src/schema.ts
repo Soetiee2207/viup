@@ -6,7 +6,7 @@ const createdAt = () =>
 		.notNull()
 		.$defaultFn(() => new Date());
 
-// Tỉ lệ các định dạng nội dung của kênh, vd {"fun-fact": 0.6, "zodiac": 0.4}
+// Tỉ lệ các trụ cột nội dung TikTok Gen Z, vd {"weird-mystery": 0.3, "dark-psych": 0.25, ...}
 export type FormatWeights = Record<string, number>;
 
 export const channels = sqliteTable('channels', {
@@ -16,9 +16,9 @@ export const channels = sqliteTable('channels', {
 	formats: text('formats', {mode: 'json'}).$type<FormatWeights>().notNull(),
 	character: text('character').notNull(),
 	voice: text('voice').notNull(),
-	// Biểu thức cron, vd "0 11,19 * * *" = 11h và 19h mỗi ngày
+	// Lịch chạy (mặc định 'manual' khi vận hành chủ động trên Web Studio)
 	schedule: text('schedule').notNull(),
-	videosPerDay: integer('videos_per_day').notNull().default(1),
+	videosPerDay: integer('videos_per_day').notNull().default(3),
 	active: integer('active', {mode: 'boolean'}).notNull().default(true),
 	createdAt: createdAt(),
 });
@@ -76,7 +76,7 @@ export const posts = sqliteTable('posts', {
 	videoId: integer('video_id')
 		.notNull()
 		.references(() => videos.id),
-	platform: text('platform', {enum: ['youtube', 'facebook', 'tiktok']}).notNull(),
+	platform: text('platform', {enum: ['tiktok']}).notNull(),
 	externalId: text('external_id'),
 	url: text('url'),
 	status: text('status', {enum: ['scheduled', 'posted', 'failed']})
@@ -124,7 +124,7 @@ export const jobs = sqliteTable(
 	(t) => [index('jobs_status_run_after').on(t.status, t.runAfter)],
 );
 
-// Mỗi lượt gọi API ngoài (Gemini...) — để đếm hạn mức free tier và hiện trên dashboard
+// Mỗi lượt gọi AI (agy CLI...) — để theo dõi trạng thái, token và hiển thị trên Studio
 export const apiCalls = sqliteTable(
 	'api_calls',
 	{

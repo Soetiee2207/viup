@@ -2,87 +2,73 @@ import React, {useMemo} from 'react';
 import {AbsoluteFill, Audio, Easing, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {z} from 'zod';
 import {Cover} from './Cover';
-import {ACCENT, displayText, Scene, SOFT, type CrabConfig} from './Scene';
+import {SceneStage} from './scenes/SceneStage';
+import {ACCENT, displayText} from './scenes/shared';
 import {Subtitle} from './Subtitle';
 import {buildTimeline, type Scene as SceneData} from './timeline';
 import type {Manifest} from './types';
 
-// Các tuỳ chỉnh này sửa trực tiếp được trong Remotion Studio (bảng Props bên phải)
 export const shortSchema = z.object({
-	characterImage: z.string().describe('Ảnh nhân vật trong public/, vd character/body.png — để trống = nhân vật mẫu'),
-	face: z.object({
-		eyeLeftX: z.number().min(0).max(1),
-		eyeRightX: z.number().min(0).max(1),
-		eyeY: z.number().min(0).max(1),
-		eyeSize: z.number().min(0).max(0.5),
-		mouthX: z.number().min(0).max(1),
-		mouthY: z.number().min(0).max(1),
-		mouthWidth: z.number().min(0).max(0.5),
-		color: z.string(),
-	}),
-	music: z.string().describe('Nhạc nền mặc định trong public/ (spec.json có "music" thì dùng của spec) — để trống = không nhạc'),
+	music: z.string().describe('Nhạc nền mặc định trong public/ (spec.json có "music" thì ưu tiên theo mood/spec)'),
 	musicVolume: z.number().min(0).max(1),
 	sfxVolume: z.number().min(0).max(1),
 });
 
 export type ShortProps = z.infer<typeof shortSchema> & {manifest?: Manifest};
 
-const TRANSITION_FRAMES = 8;
-// Vài khung hình đầu là ảnh bìa: TikTok/YouTube lấy khung đầu làm thumbnail mặc định
+const TRANSITION_FRAMES = 7;
 export const COVER_FRAMES = 2;
 
-// Độ to giọng xung quanh khung hình (cho ducking)
 const talkingNear = (envelope: number[], frame: number, radius: number) => {
 	let talking = 0;
 	for (let i = frame - radius; i <= frame + radius; i++) talking = Math.max(talking, envelope[i] ?? 0);
 	return talking;
 };
 
-// Nhạc nền tự nhỏ lại khi cua nói (ducking), fade-in đầu và fade-out cuối video
 const musicVolume = (frame: number, manifest: Manifest, base: number, total: number) => {
 	const {fps} = manifest;
-	const duck = interpolate(talkingNear(manifest.envelope, frame, 6), [0.05, 0.3], [1, 0.45], {
+	const duck = interpolate(talkingNear(manifest.envelope, frame, 6), [0.05, 0.3], [1, 0.4], {
 		extrapolateLeft: 'clamp',
 		extrapolateRight: 'clamp',
 	});
 	const fade = Math.min(
-		interpolate(frame, [0, fps * 0.5], [0, 1], {extrapolateRight: 'clamp'}),
-		interpolate(frame, [total - fps * 1.2, total], [1, 0], {extrapolateLeft: 'clamp'}),
+		interpolate(frame, [0, fps * 0.4], [0, 1], {extrapolateRight: 'clamp'}),
+		interpolate(frame, [total - fps * 1.1, total], [1, 0], {extrapolateLeft: 'clamp'}),
 	);
 	return base * duck * fade;
 };
 
-// Biến đổi lúc chuyển cảnh: p = 0 -> 1 trong TRANSITION_FRAMES khung hình đầu cảnh mới
 const enterStyle = (kind: SceneData['transition'], p: number): React.CSSProperties => {
 	if (kind === 'slide') return {transform: `translateX(${(1 - p) * 100}%)`};
-	if (kind === 'spin') return {transform: `rotate(${(1 - p) * -14}deg) scale(${0.55 + 0.45 * p})`, opacity: Math.min(1, p * 2)};
-	if (kind === 'zoom') return {transform: `scale(${1 + (1 - p) * 0.6})`, opacity: Math.min(1, p * 1.6)};
+	if (kind === 'spin') return {transform: `rotate(${(1 - p) * -12}deg) scale(${0.6 + 0.4 * p})`, opacity: Math.min(1, p * 2)};
+	if (kind === 'zoom') return {transform: `scale(${1 + (1 - p) * 0.45})`, opacity: Math.min(1, p * 1.6)};
 	return {};
 };
+
 const exitStyle = (kind: SceneData['transition'], p: number): React.CSSProperties =>
 	kind === 'slide' ? {transform: `translateX(${-p * 100}%)`} : {};
 
-const Hook: React.FC<{text: string; end: number}> = ({text, end}) => {
+const HookBanner: React.FC<{text: string; end: number}> = ({text, end}) => {
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
-	const enter = spring({frame, fps, config: SOFT});
-	const out = interpolate(frame, [end - 6, end], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+	const enter = spring({frame, fps, config: {damping: 16, stiffness: 190}});
+	const out = interpolate(frame, [end - 5, end], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 	return (
 		<div
 			style={{
 				...displayText,
 				position: 'absolute',
-				top: 170,
-				left: 60,
-				right: 60,
-				fontSize: text.length > 16 ? 100 : 120,
+				top: 145,
+				left: 70,
+				right: 70,
+				fontSize: text.length > 18 ? 84 : 102,
 				textTransform: 'uppercase',
 				opacity: Math.min(enter, out),
-				transform: `translateY(${(1 - enter) * 40}px)`,
+				transform: `translateY(${(1 - enter) * 32}px)`,
 			}}
 		>
 			{text}
-			<div style={{margin: '18px auto 0', height: 10, width: 200 * enter, borderRadius: 5, background: ACCENT}} />
+			<div style={{margin: '16px auto 0', height: 10, width: 200 * enter, borderRadius: 5, background: ACCENT}} />
 		</div>
 	);
 };
@@ -100,43 +86,38 @@ export const Short: React.FC<ShortProps> = ({manifest, ...p}) => {
 	const tf = frame - scene.from;
 	const inTransition = prev && tf < TRANSITION_FRAMES && scene.transition !== 'cut' && scene.transition !== 'flash';
 	const progress = Easing.out(Easing.cubic)(Math.min(1, tf / TRANSITION_FRAMES));
-	// Làm mượt độ to giọng để miệng không giật
+
 	const env = manifest.envelope;
 	const talk = ((env[frame - 1] ?? 0) + (env[frame] ?? 0) * 2 + (env[frame + 1] ?? 0)) / 4;
-	const crab: CrabConfig = {image: p.characterImage, face: p.face};
-	const music = manifest.music ?? p.music;
+	const mouthState = manifest.mouth?.[frame];
+	const music = manifest.music ?? (manifest.mood ? `music/${manifest.mood}.mp3` : p.music);
 
 	return (
-		<AbsoluteFill style={{background: '#0a0d14'}}>
+		<AbsoluteFill style={{background: '#070a14'}}>
 			{inTransition && (
 				<AbsoluteFill style={exitStyle(scene.transition, progress)}>
-					<Scene scene={prev} crab={crab} talk={talk} />
+					<SceneStage scene={prev} talk={talk} mouthState={mouthState} />
 				</AbsoluteFill>
 			)}
 			<AbsoluteFill style={inTransition ? enterStyle(scene.transition, progress) : undefined}>
-				<Scene scene={scene} crab={crab} talk={talk} />
+				<SceneStage scene={scene} talk={talk} mouthState={mouthState} />
 			</AbsoluteFill>
 			{scene.transition === 'flash' && tf < TRANSITION_FRAMES && (
-				<AbsoluteFill style={{background: 'white', opacity: 0.5 * (1 - tf / TRANSITION_FRAMES)}} />
+				<AbsoluteFill style={{background: 'white', opacity: 0.45 * (1 - tf / TRANSITION_FRAMES)}} />
 			)}
-			{frame < hookEnd && manifest.hook && <Hook text={manifest.hook} end={hookEnd} />}
-			<div style={{position: 'absolute', top: 1190, left: 40, right: 40}}>
+			{frame < hookEnd && manifest.hook && <HookBanner text={manifest.hook} end={hookEnd} />}
+			{/* TikTok Safe Zone: chừa 135px lề phải cho nút Like/Comment/Share và 420px đáy cho caption */}
+			<div style={{position: 'absolute', top: 1210, left: 44, right: 135}}>
 				<Subtitle words={scene.words} startFrame={scene.from} who={scene.who} name={manifest.guest?.name} story={!!manifest.guest} />
 			</div>
 			<Audio src={staticFile('voice.wav')} />
-			{music && (
-				<Audio src={staticFile(music)} loop volume={(f) => musicVolume(f, manifest, p.musicVolume, durationInFrames)} />
-			)}
+			{music && <Audio src={staticFile(music)} loop volume={(f) => musicVolume(f, manifest, p.musicVolume, durationInFrames)} />}
 			{sfx.map((e, k) => (
 				<Sequence key={k} from={e.frame} durationInFrames={fps * 2} layout="none">
-					{/* SFX cũng được duck nhẹ khi đang nói */}
-					<Audio
-						src={staticFile(`sfx/${e.sound}.mp3`)}
-						volume={p.sfxVolume * e.volume * (talkingNear(env, e.frame, 2) > 0.3 ? 0.7 : 1)}
-					/>
+					<Audio src={staticFile(`sfx/${e.sound}.mp3`)} volume={p.sfxVolume * e.volume * (talkingNear(env, e.frame, 2) > 0.3 ? 0.72 : 1)} />
 				</Sequence>
 			))}
-			{frame < COVER_FRAMES && manifest.title && <Cover title={manifest.title} crab={crab} guest={manifest.guest} />}
+			{frame < COVER_FRAMES && manifest.title && <Cover title={manifest.title} mood={manifest.mood ?? 'mystery'} guest={manifest.guest} />}
 		</AbsoluteFill>
 	);
 };

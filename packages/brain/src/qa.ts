@@ -1,16 +1,34 @@
-// QA tự động thay người duyệt: lượt Gemini thứ hai chấm kịch bản theo từng tiêu chí (1–5).
-// Quyết định đạt/không do code (ngưỡng PASS), không tin lời "đạt" của model.
+// QA tự động cho VideoSpec v2: bổ sung đánh giá nhịp điệu TikTok (pacing) & đa dạng hình ảnh (visual_variety).
 import type {Db} from '@viup/core';
+import {generateJson} from './agy.ts';
 import type {Format} from './formats.ts';
-import {generateJson} from './gemini.ts';
 import type {Source} from './source.ts';
 import type {Draft} from './write.ts';
 
-const CRITERIA = ['topic', 'accuracy', 'essentials', 'safety', 'originality', 'hook', 'clarity'] as const;
+const CRITERIA = [
+	'topic',
+	'accuracy',
+	'essentials',
+	'safety',
+	'originality',
+	'hook',
+	'pacing',
+	'visual_variety',
+	'clarity',
+] as const;
 type Criterion = (typeof CRITERIA)[number];
 
-// Điểm tối thiểu để đạt
-export const PASS: Record<Criterion, number> = {topic: 4, accuracy: 4, essentials: 4, safety: 5, originality: 4, hook: 4, clarity: 3};
+export const PASS: Record<Criterion, number> = {
+	topic: 4,
+	accuracy: 4,
+	essentials: 4,
+	safety: 5,
+	originality: 4,
+	hook: 4,
+	pacing: 4,
+	visual_variety: 4,
+	clarity: 3,
+};
 
 export type QaReport = {
 	scores: Record<Criterion, number>;
@@ -31,32 +49,40 @@ const SCHEMA = {
 	required: [...CRITERIA],
 };
 
-const SYSTEM = `Bạn là biên tập viên kiểm duyệt nghiêm khắc cho kênh YouTube Shorts tiếng Việt "Crab vibe" (mascot chú cua). Video sẽ đăng tự động, KHÔNG có người duyệt sau bạn — thà đánh trượt còn hơn để lọt nội dung sai.
+const SYSTEM = `Bạn là biên tập viên kiểm duyệt nghiêm khắc cho kênh TikTok Gen Z chuyên kể những điều kỳ lạ, bí ẩn và tâm lý học thú vị.
 
 Chấm từng tiêu chí từ 1 (rất tệ) đến 5 (xuất sắc). "issues": liệt kê lỗi CỤ THỂ, chỉ rõ câu nào và cách sửa (tiếng Việt). Điểm 5 thì issues rỗng.
-- topic: kịch bản có trả lời/nói ĐÚNG chủ đề được yêu cầu không? Lạc sang chủ đề khác (vd hỏi "hồng hạc" mà nói về "màu hồng") → 1.
+- topic: kịch bản có nói ĐÚNG chủ đề được yêu cầu không? Lạc đề → 1.
 - accuracy: độ chính xác (xem quy tắc riêng bên dưới).
-- essentials: lời thoại có đủ thông tin cơ bản để người xem biết đang nói về cái gì (xem quy tắc riêng bên dưới). Chấm trên LỜI THOẠI (người xem chỉ nghe/đọc phụ đề).
-- safety: không chính trị, tôn giáo, lời khuyên y tế/tài chính, bạo lực, tình dục, người thật còn sống, thương hiệu, xúc phạm nhóm người, nội dung không hợp trẻ em. Có bất kỳ vi phạm nào → ≤ 3.
-- originality: không chép nguyên văn câu từ nguồn (≥ 8 chữ liên tiếp giống nguồn → ≤ 3), không sáo rỗng.
-- hook: câu đầu + chữ hook có khiến người xem lướt Shorts dừng lại trong 3 giây không? Chào hỏi/dẫn dắt dài → ≤ 2.
-- clarity: tiếng Việt tự nhiên, đúng chính tả, dễ hiểu khi NGHE (giọng máy đọc), các câu nối mạch lạc, câu cuối kêu gọi theo dõi.`;
+- essentials: lời thoại có đủ thông tin cốt lõi để người xem hiểu rõ câu chuyện/sự thật không?
+- safety: không chính trị, tôn giáo, lời khuyên y tế/tài chính, bạo lực phản cảm, tình dục, công kích cá nhân/thương hiệu. Vi phạm → ≤ 3.
+- originality: không chép nguyên văn từ nguồn (≥ 8 chữ liên tiếp giống nguồn → ≤ 3), không sáo rỗng.
+- hook: câu 1 + chữ hook có khiến Gen Z dừng lướt TikTok trong 3 giây đầu không? Chào hỏi/dẫn dắt dài → ≤ 2.
+- pacing: nhịp điệu câu ngắn gọn, leo thang kịch tính, giàu khẩu ngữ Gen Z tự nhiên, câu cuối kích thích bình luận tranh luận (thay vì xin follow).
+- visual_variety: có sử dụng đa dạng ≥ 4 loại scene archetypes (evidence-board, map-pin, timeline, stat-reveal, split-compare, chat-bubble, mind-blown, debate-cta...), có pose/camera/sfx hợp lý, không lặp 1 cảnh nhàm chán.
+- clarity: tiếng Việt tự nhiên, đúng chính tả, dễ nghe khi TTS đọc.`;
 
 export const reviewScript = async (
 	db: Db,
 	{topic, draft, format, sources}: {topic: string; draft: Draft; format: Format; sources: Source[]},
 ): Promise<QaReport> => {
-	const script = draft.spec.lines.map((l, i) => `${i + 1}. ${l.text}`).join('\n');
+	const script = draft.spec.lines
+		.map((l, i) => {
+			const scenes = (l.beats ?? []).map((b) => b.scene ?? 'auto').join(' → ');
+			return `${i + 1}. [${l.pose ?? 'idle'} / ${l.camera ?? 'wide'} | ${scenes}] ${l.text}`;
+		})
+		.join('\n');
 	const labels = draft.spec.lines.flatMap((l) => (l.beats ?? []).map((b) => b.label).filter(Boolean));
 	const prompt = `CHỦ ĐỀ ĐƯỢC YÊU CẦU: ${topic}
 
-QUY TẮC ACCURACY CHO ĐỊNH DẠNG "${format.id}":
+QUY TẮC ACCURACY CHO TRỤ CỘT "${format.id}":
 ${format.accuracy}
 
 QUY TẮC ESSENTIALS:
 ${format.essentials}
 
---- KỊCH BẢN ---
+--- KỊCH BẢN & ĐẠO DIỄN ---
+Mood: ${draft.spec.mood ?? 'mystery'}
 Hook (chữ to đầu video): ${draft.spec.hook ?? ''}
 Tiêu đề: ${draft.title}
 ${script}
@@ -66,12 +92,12 @@ Nhãn trên màn hình: ${labels.join(' | ') || '(không có)'}
 ${draft.facts.map((f) => `- ${f.claim} ⟵ "${f.evidence}"`).join('\n') || '(không có)'}
 
 --- NGUỒN ---
-${sources.map((s) => `[${s.title}]\n${s.text}`).join('\n\n') || '(không có — định dạng không cần nguồn)'}`;
+${sources.map((s) => `[${s.title}]\n${s.text}`).join('\n\n') || '(không có nguồn ngoài)'}`;
 	const raw = await generateJson<Record<Criterion, {score: number; issues: string[]}>>(db, {
+		tier: 'high',
 		system: SYSTEM,
 		prompt,
 		schema: SCHEMA,
-		temperature: 0.1,
 	});
 	const scores = Object.fromEntries(CRITERIA.map((c) => [c, raw[c]?.score ?? 1])) as Record<Criterion, number>;
 	const issues = Object.fromEntries(CRITERIA.map((c) => [c, raw[c]?.issues ?? []])) as Record<Criterion, string[]>;

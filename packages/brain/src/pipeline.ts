@@ -1,4 +1,4 @@
-// Chủ đề -> kịch bản đã qua QA, lưu vào DB (ideas + scripts). Worker (Phase 4) gọi lại hàm này.
+// Chủ đề -> kịch bản đã qua QA, lưu vào DB (ideas + scripts).
 import {and, eq} from 'drizzle-orm';
 import {ensureDefaultChannel, schema, type Db} from '@viup/core';
 import {getFormat} from './formats.ts';
@@ -8,7 +8,6 @@ import {findSource, type Source} from './source.ts';
 import {validateSpec, type Check} from './validate.ts';
 import {writeScript, type Draft} from './write.ts';
 
-// 1 lần viết + tối đa 2 lần viết lại (docs/PLAN.md Phase 2)
 export const MAX_ATTEMPTS = 3;
 
 export type Attempt = {draft: Draft; check: Check; qa: QaReport | null};
@@ -27,19 +26,25 @@ export const makeScript = async (
 	db: Db,
 	opts: {topic: string; format?: string; sources?: Source[]},
 ): Promise<ScriptResult> => {
-	const format = getFormat(opts.format ?? 'fun-fact');
+	const format = getFormat(opts.format ?? 'weird-mystery');
 	await ensureDefaultChannel(db);
 	const [channel] = await db.select().from(schema.channels).limit(1);
 
 	let sources = opts.sources ?? [];
-	if (format.needsSource && sources.length === 0) {
-		log('• Tìm nguồn trên Wikipedia...');
-		sources = await findSource(db, opts.topic);
-		if (sources.length === 0) throw new Error(`Không tìm được nguồn cho "${opts.topic}" — thử chủ đề khác hoặc truyền --source file.txt`);
+	if (format.sourceMode && sources.length === 0) {
+		log('• Tìm nguồn tham khảo trên Wikipedia...');
+		try {
+			sources = await findSource(db, opts.topic);
+		} catch (e) {
+			if (format.sourceMode === 'required') throw e;
+			log(`  (bỏ qua tìm nguồn: ${(e as Error).message.slice(0, 100)})`);
+		}
+		if (format.sourceMode === 'required' && sources.length === 0) {
+			throw new Error(`Không tìm được nguồn cho "${opts.topic}" — thử chủ đề khác hoặc truyền --source file.txt`);
+		}
 		for (const s of sources) log(`  ${s.title} — ${s.url} (${s.text.length} ký tự)`);
 	}
 
-	// Ý tưởng: 1 dòng / chủ đề (chạy lại cùng chủ đề thì dùng lại)
 	const fp = fingerprint(opts.topic);
 	await db
 		.insert(schema.ideas)
@@ -63,7 +68,7 @@ export const makeScript = async (
 	for (let i = 1; i <= MAX_ATTEMPTS; i++) {
 		log(`• Viết kịch bản (lần ${i}/${MAX_ATTEMPTS})...`);
 		const draft = await writeScript(db, {topic: opts.topic, format, sources, feedback});
-		if (format.needsSource && !draft.covered) {
+		if (format.sourceMode === 'required' && !draft.covered) {
 			log('  ✗ Nguồn không có thông tin cho chủ đề này — bỏ, không viết lại');
 			attempts.push({draft, check: {errors: ['Nguồn không đủ thông tin cho chủ đề'], warnings: [], words: 0}, qa: null});
 			break;

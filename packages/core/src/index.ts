@@ -1,5 +1,5 @@
 import type {Db} from './db.ts';
-import {channels} from './schema.ts';
+import {channels, type FormatWeights} from './schema.ts';
 
 export * from './db.ts';
 export * from './queue.ts';
@@ -8,16 +8,23 @@ export * from './videos.ts';
 export * as schema from './schema.ts';
 export type {Channel, FormatWeights, Job} from './schema.ts';
 
-// Kênh mặc định theo docs/PLAN.md (mục 1b, 1c)
+export const DEFAULT_FORMATS: FormatWeights = {
+	'weird-mystery': 0.3,
+	'dark-psych': 0.25,
+	'bizarre-fact': 0.25,
+	'internet-lore': 0.2,
+};
+
+// Kênh mặc định cho TikTok Gen Z Studio
 export const ensureDefaultChannel = async (db: Db) => {
 	const existing = await db.select({id: channels.id}).from(channels).limit(1);
 	if (existing.length) return;
 	await db.insert(channels).values({
-		name: 'Crab vibe',
-		formats: {'fun-fact': 0.6, zodiac: 0.4},
-		character: 'crab',
-		voice: 'vi-VN-NamMinhNeural',
-		schedule: '0 11,19 * * *',
+		name: 'Viup Studio',
+		formats: DEFAULT_FORMATS,
+		character: 'stylized-human',
+		voice: 'vieneu-default',
+		schedule: 'manual',
 		videosPerDay: 3,
 	});
 };

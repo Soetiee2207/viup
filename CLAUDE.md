@@ -1,39 +1,39 @@
 # viup
 
-Tool **tự động 100%** làm video Short hoạt hình 2D (mascot: chú cua Cự Giải) cho YouTube Shorts / FB Reels / TikTok.
-Kế hoạch & phase hiện tại: **docs/PLAN.md** — đọc trước khi làm, chỉ làm phase được giao. Phase 1–5 xong (Phase 4 = systemd timer chạy `npm run daily` 7:00 + 15:30; Phase 5 = app desktop viup); Phase 6 bán tự động (tự đẩy nháp TikTok + YouTube riêng tư, người dùng bấm đăng); Phase 7 mới có trang Thống kê. Facebook/YouTube công khai đang đăng tay (tài khoản FB quá mới để đăng ký Meta developer; YouTube chờ audit). Trả lời & viết tài liệu bằng **tiếng Việt**.
+Studio làm video ngắn TikTok 9:16 hoạt hình **2D thuần code** (nhân vật người 2D cách điệu SVG Rig + GSAP + Remotion 4) tiếng Việt. Trả lời & viết tài liệu bằng **tiếng Việt**.
+Kế hoạch kiến trúc đang theo: [docs/HYDROGEN_PLAN.md](docs/HYDROGEN_PLAN.md).
 
-## Cấu trúc
-- `packages/core` — SQLite (libsql) + Drizzle: `schema.ts`, `db.ts` (createDb/migrateDb), `queue.ts` (hàng đợi job trong DB, retry backoff).
-- `worker` — vòng lặp lấy job → `src/handlers.ts` (mỗi bước pipeline = 1 job type); `src/daily.ts` + `src/install-timer.ts` = chạy hằng ngày bằng systemd timer.
-- `apps/web` — Next.js, app quản lý "viup" (port 3210): `app/page.tsx` (video theo ngày), `stats/` (thống kê, giờ đăng), `ideas/`, `settings/` (cài đặt + đăng nhập lại YouTube/TikTok, `lib/auth.ts`), `logs/`, `actions.ts` (server actions), `lib/viup.ts` (đọc videos/, log, timer); `scripts/install-app.ts` cài thành app desktop. Next 16: đọc `node_modules/next/dist/docs/` trước khi sửa.
-- `packages/video` — Remotion scene engine: `spec.json` (VideoSpec) → `src/timeline.ts` (chia beat, chọn mặc định) → `Short.tsx`/`Scene.tsx` (cảnh, máy quay, chuyển cảnh, layout `dialogue` cua + khách), `Prop.tsx` (đồ vật biết nói), `Background.tsx`, `Character.tsx`o (cua); `scripts/render.ts` chạy cả chuỗi; render 1080×1920.
-- `packages/brain` — chủ đề → VideoSpec: `source.ts` (Wikipedia), `write.ts` (prompt viết), `validate.ts` (kiểm tra/tự sửa bằng code), `qa.ts` (QA bằng LLM), `pipeline.ts` (vòng viết lại + lưu DB), `gemini.ts` (gọi API + đếm hạn mức bảng `api_calls`), `formats.ts` (fun-fact kể chuyện có nhân vật khách, zodiac), `ideas.ts` (brainstorm + chấm + chống trùng ý tưởng), `captions.ts` (caption + hashtag từng nền tảng); CLI `make.ts`.
-- `packages/publish` — YouTube/TikTok OAuth + upload, `drafts.ts` (tự đẩy nháp), `stats.ts` (số liệu); token ở `secrets/`. `packages/core/src/videos.ts` = đọc caption, uploads.json, data/publish.json (bật/tắt đẩy nháp), data/stats.json.
-- `tools/tts/make_voice.py` — edge-tts (cua: NamMinh +16%; khách theo `guest.voice` nu/be/tram; −14 LUFS) → voice.wav + manifest.json (mốc từng từ); `tools/music/make_loop.py` / `make_sfx.py` — nhạc nền / SFX tự tổng hợp; `tools/cut_bg.py` — xoá nền ảnh Gemini.
-- `site/` — GitHub Pages (trang chủ, privacy, terms cho audit); deploy bằng Actions, Pages source phải là "GitHub Actions".
-- `docs/` — PLAN (phase + kết quả từng phase), GEMINI_PROMPTS (prompt vẽ nhân vật), SETUP_APIS (trạng thái từng API). Tài liệu từng package: `packages/brain/README.md`, `packages/video/README.md`.
+## 4 Gen Z Content Pillars (`100% TikTok`)
+- `weird-mystery`: Bí ẩn & Điều lạ
+- `dark-psych`: Tâm lý học đen & Hành vi con người
+- `bizarre-fact`: Sự thật khó tin & Khoa học quái đản
+- `internet-lore`: Lore, Bí ẩn & Trend Internet
 
-## Lệnh
+## Cấu trúc codebase
+- `packages/core` — SQLite (`@libsql/client`) + Drizzle (`schema.ts`, `db.ts`, `queue.ts`, `env.ts`, `videos.ts` với `readStudioSettings`/`writeStudioSettings`).
+- `packages/brain` — `agy.ts` (gọi `agy` CLI, mặc định `gemini-4-hydrogen-medium` / `low`, đọc cấu hình từ `data/studio.json`), `trends.ts` (Arctic Shift Reddit, Google Trends VN, Google News VN, Wikipedia Unusual, `scrapeUrl`), `source.ts`, `write.ts`, `validate.ts`, `qa.ts`, `pipeline.ts`, `formats.ts`, `ideas.ts`, `captions.ts`, `make.ts`.
+- `packages/video` — Remotion + GSAP SVG Rig 2D: `types.ts` (VideoSpec v2), `motion/`, `rig/`, `scenes/` (12 hoạt cảnh kể chuyện), `Background.tsx`, `Subtitle.tsx` (TikTok Safe-Zone), `Cover.tsx`, `Short.tsx`, `scripts/render.ts` (`h264_nvenc` / `libx264`).
+- `packages/publish` — TikTok OAuth (`auth.ts`, `tiktok.ts`, `drafts.ts`, `stats.ts`, `cli.ts`); token trong `secrets/`.
+- `apps/web` — Next.js 16 + Tailwind CSS v4 + `lucide-react` Dark Creator Studio (`/` Tổng quan, `/ideas` Radar Ý Tưởng, `/studio/[id]` Trạm Kịch Bản & Storyboard, `/videos` Thư Viện Video + TikTok Safe-Zone Overlay, `/settings` Cài đặt `agy`/TTS/OAuth, `/stats`, `/logs`).
+- `tools/tts` — Python `uv` workspace: `make_voice.py`, `engines/{vieneu,f5_vn,edge}.py`, `align.py` (`faster-whisper` CUDA), `master.py` (`-14 LUFS`).
+- `tools/music` — `make_sfx.py`, `make_loop.py`.
+- `site/` — GitHub Pages (Trang chủ, Privacy, Terms cho TikTok audit).
+
+## Lệnh thường dùng
 ```bash
 npm install
-npm run dev            # web (http://localhost:3210) + worker
-npm run typecheck      # tất cả workspace
-npm run db:generate    # sau khi sửa packages/core/src/schema.ts
-npm run render -w @viup/video -- spec.json   # xem nhanh: npm run stills -w @viup/video
-npm run make -- "chủ đề" [--format zodiac] [--date YYYY-MM-DD] [--no-render] [--stills]   # chủ đề -> videos/<ngày đăng>/N-slug.mp4 + .txt caption; --usage xem hạn mức Gemini
-npm run make -- --auto [--days N]   # tự chọn chủ đề (kho ý tưởng: --ideas [--discover]) và làm đủ video/ngày
-npm run app:install    # build giao diện + cài app desktop viup (chạy lại sau khi sửa apps/web)
-npm run daily          # làm video hôm nay + mai, log data/logs/; daily:install / daily:uninstall = hẹn giờ systemd
-npm run tt:auth && npm run tt:upload [file.mp4]   # TikTok: đẩy video vào nháp (Sandbox)
-npm run drafts [-- YYYY-MM-DD]   # đẩy video 1 ngày vào nháp TikTok + YouTube riêng tư (daily tự chạy cho hôm nay; nhớ trong videos/<ngày>/uploads.json)
-npm run stats          # lấy lượt xem YouTube + TikTok -> data/stats.json (trang Thống kê)
-npm run recaption [-- YYYY-MM-DD]   # viết lại caption/hashtag (packages/brain/src/captions.ts) cho video đã làm
+npm run typecheck                                    # kiểm tra TypeScript toàn bộ 6 workspaces
+npm run test:agy                                     # test agy CLI
+npm run dev -w @viup/web                             # mở Web Studio tại http://127.0.0.1:3210
+npm run make -- "chủ đề" --format weird-mystery      # tạo kịch bản + render MP4 qua CLI
+npm run make -- --ideas --discover                   # quét trend vào SQLite
+npm run stills -w @viup/video -- out/specs/1-*.json  # render ảnh storyboard + sheet.png trước khi render MP4
+npm run tt:auth                                      # đăng nhập TikTok OAuth
+npm run drafts [-- YYYY-MM-DD]                       # đẩy video vào Nháp TikTok
+npm run stats                                        # đồng bộ lượt xem TikTok -> data/stats.json
 ```
 
-## Quy ước
-- TypeScript chạy **trực tiếp bằng Node** (type stripping): import nội bộ ghi đuôi `.ts`, không dùng enum/namespace/parameter properties.
-- Kiểm tra hình bằng `npm run stills -w @viup/video` (1 ảnh/cảnh + `out/stills/sheet.png`) rồi xem ảnh, đừng render cả video mỗi lần sửa.
-- Chi phí ~0: hoạt hình bằng code, text AI = Gemini API free tier, TTS = edge-tts. Không thêm dịch vụ trả phí nếu chưa hỏi.
-- Không có người duyệt → mọi nội dung AI phải qua bước QA tự động (Phase 2).
-- DB ở `data/viup.db` (gitignored); đổi bằng env `VIUP_DB_PATH`.
+## Quy ước code
+- TypeScript trong `packages/*` & `worker/*` chạy **trực tiếp bằng Node** (type stripping): import nội bộ bắt buộc ghi đuôi `.ts`, không dùng `enum` / `namespace` / `parameter properties`.
+- Trước khi render full MP4 cho thay đổi visual, kiểm tra nhanh bằng `npm run stills -w @viup/video` hoặc nút "Xem trước Storyboard" trên `/studio/[id]`.
+- Không sửa các file giữ nguyên trạng: `site/`, `.github/workflows/pages.yml`, `packages/publish/src/tiktok.ts`, `auth.ts`, `packages/core/src/db.ts`, `queue.ts`, `env.ts`.

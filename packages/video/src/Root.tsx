@@ -8,24 +8,9 @@ export const RemotionRoot: React.FC = () => (
 		id="Short"
 		component={Short}
 		schema={shortSchema}
-		// Nút "Save" trong Remotion Studio ghi đè trực tiếp các giá trị này
 		defaultProps={{
-			// Mascot cua Cự Giải (ảnh vẽ bằng Gemini, xoá nền bằng tools/cut_bg.py). Để '' = nhân vật mẫu
-			characterImage: 'character/crab.png',
-			face: {
-				eyeLeftX: 0.394,
-				eyeRightX: 0.607,
-				eyeY: 0.262,
-				eyeSize: 0.052,
-				mouthX: 0.5,
-				mouthY: 0.35,
-				mouthWidth: 0.085,
-				color: '#1d1212',
-			},
-			// Nhạc tự tổng hợp bằng tools/music/make_loop.py (không dính bản quyền)
-			music: 'music/sunny-reef.mp3',
-			musicVolume: 0.45,
-			// SFX tự tổng hợp bằng tools/music/make_sfx.py
+			music: 'music/mystery.mp3',
+			musicVolume: 0.4,
 			sfxVolume: 0.8,
 		}}
 		width={1080}
@@ -38,7 +23,6 @@ export const RemotionRoot: React.FC = () => (
 			const manifest = (await res.json()) as Manifest;
 			return {
 				fps: manifest.fps,
-				// Giữ thêm 0.8s cuối để video không bị cắt cụt
 				durationInFrames: Math.ceil((manifest.duration + 0.8) * manifest.fps),
 				props: {...props, manifest},
 			};

@@ -1,12 +1,12 @@
 // Từ VideoSpec ra MP4 (chạy trong packages/video):
-//   node scripts/render.ts [spec.json] [--out out/short.mp4]   -> giọng đọc + icon + SFX + render MP4
-//   node scripts/render.ts [spec.json] --stills [--frames 0,45] -> PNG giữa mỗi cảnh + out/stills/sheet.png
-//   node scripts/render.ts [spec.json] --voice-only             -> chỉ tạo public/voice.wav + manifest.json
-// Tuỳ chọn: --voice vi-VN-HoaiMyNeural --rate +10% --force-voice
-// Giọng đọc chỉ tạo lại khi spec (hoặc giọng/tốc độ) đổi.
+//   node scripts/render.ts [spec.json] [--out out/short.mp4] [--engine vieneu|f5|edge] [--ref-audio path] [--hwaccel auto|nvenc|cpu]
+//   node scripts/render.ts [spec.json] --stills [--frames 0,45]
+//   node scripts/render.ts [spec.json] --voice-only
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {homedir} from 'node:os';
+import {join, resolve} from 'node:path';
 import {parseArgs} from 'node:util';
 import {buildTimeline} from '../src/timeline.ts';
 import type {Manifest} from '../src/types.ts';
@@ -19,23 +19,85 @@ const {values, positionals} = parseArgs({
 		frames: {type: 'string'},
 		'voice-only': {type: 'boolean', default: false},
 		'force-voice': {type: 'boolean', default: false},
-		voice: {type: 'string', default: 'vi-VN-NamMinhNeural'},
-		rate: {type: 'string', default: '+16%'},
+		engine: {type: 'string', default: process.env.VIUP_TTS_ENGINE ?? 'vieneu'},
+		voice: {type: 'string', default: process.env.VIUP_TTS_VOICE ?? 'vieneu-default'},
+		rate: {type: 'string', default: '+12%'},
+		'ref-audio': {type: 'string'},
+		device: {type: 'string', default: 'auto'},
+		hwaccel: {type: 'string', default: 'auto'},
 	},
 });
+
 const spec = positionals[0] ?? 'spec.json';
-const SFX = ['whoosh', 'pop', 'boing', 'ding', 'scratch'];
-const DEFAULT_MUSIC = 'music/sunny-reef.mp3';
+const SFX = ['whoosh', 'pop', 'boing', 'ding', 'scratch', 'vine-boom', 'riser', 'glitch', 'typing', 'record-scratch'];
+const DEFAULT_MOOD = 'mystery';
+
+const findBin = (name: string, extraDirs: string[]): string => {
+	for (const dir of extraDirs) {
+		const candidate = join(dir, process.platform === 'win32' ? `${name}.exe` : name);
+		if (existsSync(candidate)) return candidate;
+	}
+	return name;
+};
+
+const localBin = join(homedir(), '.local', 'bin');
+const wingetLinks = join(homedir(), 'AppData', 'Local', 'Microsoft', 'WinGet', 'Links');
+const uvBin = findBin('uv', [localBin]);
+const ffmpegBin = findBin('ffmpeg', [wingetLinks]);
+const npxBin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+const ttsDir = resolve('../../tools/tts');
+const ttsVenvPy = join(ttsDir, process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python');
 
 const run = (cmd: string, args: string[]) => {
-	const r = spawnSync(cmd, args, {stdio: 'inherit'});
+	const r = spawnSync(cmd, args, {
+		stdio: 'inherit',
+		shell: process.platform === 'win32' && cmd.endsWith('.cmd'),
+		env: {...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8'},
+	});
 	if (r.status !== 0) {
 		console.error(`Lỗi khi chạy: ${cmd} ${args.join(' ')}`);
 		process.exit(r.status ?? 1);
 	}
 };
-const readManifest = (): Manifest & {source?: {sha1: string; voice: string; rate: string}} =>
-	JSON.parse(readFileSync('public/manifest.json', 'utf8'));
+
+const runTts = (specPath: string) => {
+	const ttsArgs = [
+		'../../tools/tts/make_voice.py',
+		specPath,
+		'--out',
+		'public',
+		'--engine',
+		values.engine,
+		'--voice',
+		values.voice,
+		`--rate=${values.rate}`,
+		'--device',
+		values.device,
+		...(values['ref-audio'] ? ['--ref-audio', resolve(values['ref-audio'])] : []),
+	];
+	if (existsSync(ttsVenvPy)) {
+		run(ttsVenvPy, ttsArgs);
+	} else {
+		run(uvBin, ['run', '--project', ttsDir, ...ttsArgs]);
+	}
+};
+
+const runMusicTool = (scriptRel: string, toolArgs: string[]) => {
+	if (existsSync(ttsVenvPy)) run(ttsVenvPy, [scriptRel, ...toolArgs]);
+	else run(uvBin, ['run', scriptRel, ...toolArgs]);
+};
+
+const hasNvenc = (): boolean => {
+	if (values.hwaccel === 'cpu') return false;
+	const check = spawnSync(ffmpegBin, ['-hide_banner', '-encoders'], {encoding: 'utf8'});
+	return check.status === 0 && check.stdout.includes('h264_nvenc');
+};
+
+type ManifestWithSource = Manifest & {
+	source?: {sha1: string; engine?: string; voice: string; rate: string; refAudio?: string | null};
+};
+
+const readManifest = (): ManifestWithSource => JSON.parse(readFileSync('public/manifest.json', 'utf8'));
 
 if (!existsSync(spec)) {
 	console.error(`Không thấy ${spec}`);
@@ -45,20 +107,38 @@ if (!existsSync(spec)) {
 // 1. Giọng đọc + mốc thời gian từng từ
 const sha1 = createHash('sha1').update(readFileSync(spec)).digest('hex');
 const old = existsSync('public/manifest.json') ? readManifest() : null;
-const fresh = old?.source?.sha1 === sha1 && old.source.voice === values.voice && old.source.rate === values.rate;
-// Chỉ đổi beat/hình/nhãn (lời thoại giữ nguyên) -> vá manifest, không gọi TTS lại
+const refAudioResolved = values['ref-audio'] ? resolve(values['ref-audio']) : null;
+const fresh =
+	old?.source?.sha1 === sha1 &&
+	old.source.engine === values.engine &&
+	old.source.voice === values.voice &&
+	old.source.rate === values.rate &&
+	(old.source.refAudio ?? null) === refAudioResolved;
+
 const patchable = () => {
-	if (!old?.source || old.source.voice !== values.voice || old.source.rate !== values.rate || !spec.endsWith('.json')) return false;
+	if (
+		!old?.source ||
+		old.source.engine !== values.engine ||
+		old.source.voice !== values.voice ||
+		old.source.rate !== values.rate ||
+		(old.source.refAudio ?? null) !== refAudioResolved ||
+		!spec.endsWith('.json')
+	)
+		return false;
 	const next = JSON.parse(readFileSync(spec, 'utf8'));
 	const same =
 		next.lines?.length === old.lines.length &&
-		next.lines.every((l: {text: string; speaker?: string}, i: number) => l.text === old.lines[i].text && (l.speaker ?? 'crab') === (old.lines[i].speaker ?? 'crab')) &&
+		next.lines.every(
+			(l: {text: string; speaker?: string}, i: number) =>
+				l.text === old.lines[i].text && (l.speaker ?? 'crab') === (old.lines[i].speaker ?? 'crab'),
+		) &&
 		JSON.stringify(next.guest?.voice ?? null) === JSON.stringify(old.guest?.voice ?? null);
 	if (!same) return false;
 	const {lines, ...rest} = next;
 	const patched = {
 		...old,
 		hook: rest.hook ?? null,
+		mood: rest.mood ?? null,
 		music: rest.music ?? null,
 		guest: rest.guest ?? null,
 		source: {...old.source, sha1},
@@ -73,11 +153,11 @@ const patchable = () => {
 	writeFileSync('public/manifest.json', JSON.stringify(patched));
 	return true;
 };
+
 if (fresh && !values['force-voice']) console.log('Giọng đọc đã khớp spec, bỏ qua TTS');
 else if (!values['force-voice'] && patchable()) console.log('Lời thoại không đổi, chỉ cập nhật beat/hình trong manifest');
-else run('uv', ['run', '../../tools/tts/make_voice.py', spec, '--out', 'public', '--voice', values.voice, `--rate=${values.rate}`]);
+else runTts(spec);
 
-// Tiêu đề (chữ trên ảnh bìa) không ảnh hưởng giọng đọc -> chép thẳng vào manifest
 {
 	const m = readManifest();
 	const title = spec.endsWith('.json') ? (JSON.parse(readFileSync(spec, 'utf8')).title ?? null) : null;
@@ -88,22 +168,59 @@ else run('uv', ['run', '../../tools/tts/make_voice.py', spec, '--out', 'public',
 run('node', ['scripts/icons.ts', 'sync']);
 if (values['voice-only']) process.exit(0);
 
-// 3. SFX + nhạc nền (tự tổng hợp nếu chưa có — file âm thanh không nằm trong git)
-if (SFX.some((s) => !existsSync(`public/sfx/${s}.mp3`))) run('uv', ['run', '../../tools/music/make_sfx.py', 'public/sfx']);
+// 3. SFX + nhạc nền theo mood
+if (SFX.some((s) => !existsSync(`public/sfx/${s}.mp3`))) runMusicTool('../../tools/music/make_sfx.py', ['public/sfx']);
 const manifest = readManifest();
-const music = manifest.music ?? DEFAULT_MUSIC;
+const mood = manifest.mood ?? DEFAULT_MOOD;
+const music = manifest.music ?? `music/${mood}.mp3`;
 if (!existsSync(`public/${music}`)) {
-	if (music !== DEFAULT_MUSIC) {
+	if (manifest.music) {
 		console.error(`Không thấy nhạc nền public/${music}`);
 		process.exit(1);
 	}
-	run('uv', ['run', '../../tools/music/make_loop.py', `public/${music}`, '--seed', '1']);
+	runMusicTool('../../tools/music/make_loop.py', [`public/${music}`, '--mood', mood, '--seed', '1']);
 }
 
-// 4. Render. Khung hình 0 là ảnh bìa (src/Cover.tsx) -> xuất thêm <tên video>.jpg
+// 4. Render MP4 (GPU ANGLE rasterizer + NVENC TikTok optimal encode, fallback libx264)
 if (!values.stills) {
-	run('npx', ['remotion', 'render', 'Short', values.out]);
-	if (manifest.title) run('npx', ['remotion', 'still', 'Short', values.out.replace(/\.mp4$/, '.jpg'), '--frame=0', '--image-format=jpeg']);
+	const useNvenc = hasNvenc();
+	const useGpuGl = values.hwaccel !== 'cpu';
+	const rawOut = values.out.replace(/\.mp4$/, '.raw.mp4');
+	run(npxBin, [
+		'remotion',
+		'render',
+		'Short',
+		rawOut,
+		`--hardware-acceleration=${useGpuGl ? 'if-possible' : 'disable'}`,
+		...(useGpuGl ? ['--gl=angle'] : []),
+		...(useNvenc ? ['--x264-preset=ultrafast', '--crf=14'] : []),
+	]);
+	const encodeArgs = useNvenc
+		? ['-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '20', '-b:v', '6M', '-maxrate', '8M']
+		: ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18'];
+	const enc = spawnSync(
+		ffmpegBin,
+		['-v', 'error', '-y', '-i', rawOut, ...encodeArgs, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', values.out],
+		{stdio: 'inherit'},
+	);
+	if (enc.status === 0) {
+		rmSync(rawOut, {force: true});
+		console.log(`✓ Encode TikTok MP4 (${useNvenc ? 'GPU h264_nvenc' : 'CPU libx264'}): ${values.out}`);
+	} else {
+		if (useNvenc) {
+			console.warn('⚠ h264_nvenc lỗi, fallback sang libx264...');
+			const fb = spawnSync(
+				ffmpegBin,
+				['-v', 'error', '-y', '-i', rawOut, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', values.out],
+				{stdio: 'inherit'},
+			);
+			if (fb.status === 0) rmSync(rawOut, {force: true});
+			else renameSync(rawOut, values.out);
+		} else {
+			renameSync(rawOut, values.out);
+		}
+	}
+	if (manifest.title) run(npxBin, ['remotion', 'still', 'Short', values.out.replace(/\.mp4$/, '.jpg'), '--frame=0', '--image-format=jpeg']);
 	process.exit(0);
 }
 
@@ -114,21 +231,26 @@ const composition = await selectComposition({serveUrl, id: 'Short'});
 const {scenes} = buildTimeline(manifest, composition.durationInFrames);
 const frames = values.frames
 	? values.frames.split(',').map(Number)
-	: // Ảnh bìa (khung 0) + mỗi cảnh 1 khung hình sau khi hoạt ảnh vào đã xong
-		[...(manifest.title ? [0] : []), ...scenes.map((s) => Math.min(s.to - 1, s.from + Math.max(10, Math.round((s.to - s.from) * 0.6))))];
+	: [...(manifest.title ? [0] : []), ...scenes.map((s) => Math.min(s.to - 1, s.from + Math.max(10, Math.round((s.to - s.from) * 0.6))))];
 rmSync('out/stills', {recursive: true, force: true});
 mkdirSync('out/stills', {recursive: true});
 for (const [k, frame] of frames.entries()) {
-	const output = `out/stills/${String(k).padStart(2, '0')}-f${frame}.png`;
+	const output = `out/stills/s${String(k).padStart(2, '0')}.png`;
 	await renderStill({composition, serveUrl, frame, output, inputProps: composition.props});
 	const s = scenes.findLast((x) => x.from <= frame);
-	console.log(`${output}  ${s ? `cảnh ${s.index}: ${s.layout} / ${s.bg} / "${s.words.map((w) => w.text).join(' ')}"` : ''}`);
+	console.log(`${output} (f${frame})  ${s ? `cảnh ${s.index}: ${s.scene} / ${s.pose} / "${s.words.map((w) => w.text).join(' ')}"` : ''}`);
 }
-// Ghép thành 1 ảnh tổng quan (5 cột) để xem nhanh
 const cols = Math.min(5, frames.length);
-run('ffmpeg', [
-	'-v', 'error', '-y', '-pattern_type', 'glob', '-i', 'out/stills/*-f*.png',
-	'-vf', `scale=270:480,tile=${cols}x${Math.ceil(frames.length / cols)}:padding=6:color=white`,
-	'-frames:v', '1', 'out/stills/sheet.png',
+run(ffmpegBin, [
+	'-v',
+	'error',
+	'-y',
+	'-i',
+	'out/stills/s%02d.png',
+	'-vf',
+	`scale=270:480,tile=${cols}x${Math.ceil(frames.length / cols)}:padding=6:color=white`,
+	'-frames:v',
+	'1',
+	'out/stills/sheet.png',
 ]);
 console.log('Ảnh tổng quan: out/stills/sheet.png');

@@ -63,20 +63,22 @@ export const tiktokAuth = async () => {
 				if (!url.pathname.startsWith('/callback')) return res.writeHead(404).end();
 				const error = url.searchParams.get('error');
 				const got = url.searchParams.get('code');
-				const ok = !error && got && url.searchParams.get('state') === state;
+				const gotState = url.searchParams.get('state');
+				const ok = Boolean(!error && got && gotState === state);
+				const reason = error ?? (!got ? 'thiếu mã xác thực code từ TikTok' : 'state không khớp (hãy đóng tab cũ và bấm Đăng nhập lại 1 lần)');
 				res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
-				res.end(ok ? '<h2>viup: đăng nhập TikTok thành công, có thể đóng tab này.</h2>' : `<h2>Lỗi: ${error ?? 'state không khớp'}</h2>`);
+				res.end(ok ? '<h2>viup: đăng nhập TikTok thành công, có thể đóng tab này.</h2>' : `<h2>Lỗi: ${reason}</h2>`);
 				for (const s of servers) s.close();
 				clearTimeout(timer);
-				ok ? resolve(got) : reject(new Error(`Đăng nhập thất bại: ${url.searchParams.get('error_description') ?? error ?? 'state không khớp'}`));
+				ok && got ? resolve(got) : reject(new Error(`Đăng nhập thất bại: ${url.searchParams.get('error_description') ?? reason}`));
 			}),
 		);
 		const timer = authTimeout(reject, () => servers.forEach((s) => s.close()));
-		// "localhost" có thể là IPv4 hoặc IPv6 tuỳ trình duyệt -> nghe cả hai; IPv4 lỗi = cổng đang bị lần đăng nhập trước giữ
+		// "localhost" có thể là IPv4 hoặc IPv6 tuỳ trình duyệt -> nghe cả hai; lỗi EADDRINUSE ở IP nào cũng phải dừng để tránh lệch state
 		servers.forEach((s, i) =>
 			s
-				.on('error', (e) => {
-					if (i) return;
+				.on('error', (e: NodeJS.ErrnoException) => {
+					if (i && (e.code === 'EAFNOSUPPORT' || e.code === 'EADDRNOTAVAIL')) return;
 					clearTimeout(timer);
 					servers.forEach((x) => x.close());
 					reject(new Error(`Không mở được cổng ${PORT}: ${e.message}`));
@@ -93,7 +95,15 @@ export const tiktokAuth = async () => {
 			code_challenge_method: 'S256',
 		})}`;
 		console.log(`\nMở link sau, đăng nhập bằng tài khoản TikTok của kênh (phải nằm trong Target users của Sandbox):\n\n${authUrl}\n`);
-		spawn('xdg-open', [authUrl], {stdio: 'ignore', detached: true}).on('error', () => {}).unref();
+		if (!process.env.VIUP_OAUTH_NO_BROWSER) {
+			const [cmd, args]: [string, string[]] =
+				process.platform === 'win32'
+					? ['rundll32', ['url.dll,FileProtocolHandler', authUrl]]
+					: process.platform === 'darwin'
+						? ['open', [authUrl]]
+						: ['xdg-open', [authUrl]];
+			spawn(/*turbopackIgnore: true*/ cmd, args, {stdio: 'ignore', detached: true, windowsHide: true}).on('error', () => {}).unref();
+		}
 	});
 
 	const t = await requestToken({grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI, code_verifier: verifier});

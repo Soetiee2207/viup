@@ -1,79 +1,91 @@
+import {AlertTriangle, CheckCircle2, Cpu, Zap} from 'lucide-react';
 import type {Metadata} from 'next';
-import Link from 'next/link';
-import {readPublishSettings, schema} from '@viup/core';
-import {allAuthStatus, AUTH_PLATFORMS} from '@/lib/auth';
+import {Be_Vietnam_Pro} from 'next/font/google';
+import {ensureDefaultChannel, readStudioSettings, schema} from '@viup/core';
+import {ReloginButton} from '@/components/ReloginButton';
+import {ActivityCenter} from '@/components/ActivityCenter';
+import {Sidebar} from '@/components/Sidebar';
+import {allAuthStatus} from '@/lib/auth';
 import {getDb} from '@/lib/db';
-import {geminiUsage, isRunning, PLATFORM_LABEL, timerInfo} from '@/lib/viup';
-import {runDaily} from './actions';
-import {ActionButton, AutoRefresh, Nav} from './ui';
+import {agyUsage} from '@/lib/viup';
 import './globals.css';
 
-export const metadata: Metadata = {
-	title: 'viup',
-	description: 'Quản lý tool tự động làm video Shorts',
-};
-export const dynamic = 'force-dynamic';
+const fontSans = Be_Vietnam_Pro({
+	subsets: ['vietnamese', 'latin'],
+	weight: ['400', '500', '600', '700'],
+	display: 'swap',
+});
 
-const fmtTime = (s: string | null) => {
-	if (!s) return '—';
-	const d = new Date(s.replace(/^\w{3} /, '').replace(/ \+\d+$/, ''));
-	return Number.isNaN(d.getTime()) ? s : d.toLocaleString('vi-VN', {weekday: 'short', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'});
+export const metadata: Metadata = {
+	title: 'VIUP Studio — TikTok 9:16 Gen Z Creator Studio',
+	description: 'Dark Creator Studio cho quy trình sản xuất video ngắn TikTok Gen Z bằng agy CLI, VieNeu-TTS & 2D SVG Rig.',
 };
+
+export const dynamic = 'force-dynamic';
 
 export default async function RootLayout({children}: {children: React.ReactNode}) {
 	const db = await getDb();
+	await ensureDefaultChannel(db);
 	const [channel] = await db.select().from(schema.channels).limit(1);
-	const running = isRunning();
-	const timer = timerInfo();
-	const usage = await geminiUsage(db);
-	const main = usage.find((u) => !u.model.includes('lite'))?.n ?? 0;
-	const lite = usage.find((u) => u.model.includes('lite'))?.n ?? 0;
-	// Cảnh báo nền tảng đang bật tự đẩy nháp mà đăng nhập đã hỏng
-	const drafts = readPublishSettings();
 	const auth = await allAuthStatus();
-	const broken = AUTH_PLATFORMS.filter((p) => drafts[p] && !auth[p].ok);
+	const usage = await agyUsage(db);
+	const studio = readStudioSettings();
+	const totalAgyCalls = usage.reduce((sum, u) => sum + Number(u.n), 0);
+	const tiktokOk = auth.tiktok.ok;
 
 	return (
-		<html lang="vi">
-			<body>
-				<header className="top">
-					<div className="brand">
-						<img src="/icon.png" alt="" width={36} height={36} />
-						<b>
-							vi<span>up</span>
-						</b>
-						<span className="muted">· {channel?.name ?? 'Crab vibe'}</span>
+		<html lang="vi" className="dark" suppressHydrationWarning>
+			<body
+				suppressHydrationWarning
+				className={`${fontSans.className} min-h-screen bg-[#090b10] text-slate-100 antialiased`}>
+				<div className="flex min-h-screen flex-col lg:flex-row">
+					<Sidebar
+						channelName={channel?.name ?? 'VIUP Studio'}
+						agyModel={studio.agy.medium}
+						ttsEngine={studio.tts.engine}
+					/>
+
+					<div className="flex min-w-0 flex-1 flex-col">
+						<header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-[#090b10]/85 px-6 py-3 backdrop-blur-md">
+							<div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+								<span className="inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900/90 px-2.5 py-1">
+									<Cpu className="h-3.5 w-3.5 text-cyan-400" />
+									<span>Render:</span>
+									<strong className="text-slate-200">
+										{studio.render.hwaccel === 'cpu'
+											? 'CPU x264'
+											: studio.render.hwaccel === 'nvenc'
+												? 'NVIDIA NVENC'
+												: 'Auto (NVENC GPU)'}
+									</strong>
+								</span>
+								<span className="inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900/90 px-2.5 py-1">
+									<Zap className="h-3.5 w-3.5 text-fuchsia-400" />
+									<span>Hôm nay:</span>
+									<strong className="text-slate-200">{totalAgyCalls} lượt agy</strong>
+								</span>
+								<ActivityCenter />
+							</div>
+
+							<div className="flex items-center gap-2">
+								{tiktokOk ? (
+									<span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300">
+										<CheckCircle2 className="h-3.5 w-3.5" />
+										<span>TikTok OAuth sẵn sàng</span>
+									</span>
+								) : (
+									<div className="flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-200">
+										<AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+										<span>Chưa đăng nhập TikTok</span>
+										<ReloginButton platform="tiktok" label="Đăng nhập" compact />
+									</div>
+								)}
+							</div>
+						</header>
+
+						<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
 					</div>
-					<Nav />
-				</header>
-				<section className="status">
-					<div>
-						{channel && !channel.active ? (
-							<span className="badge warn">⏸ Đang tạm dừng</span>
-						) : running ? (
-							<span className="badge live">● Đang làm video…</span>
-						) : (
-							<span className="badge ok">Sẵn sàng</span>
-						)}
-						<span className="muted">
-							{' '}
-							Tự chạy kế tiếp: <b>{timer.installed ? fmtTime(timer.next) : 'chưa cài hẹn giờ (npm run daily:install)'}</b>
-						</span>
-					</div>
-					<div className="muted">
-						Gemini hôm nay: {Number(main)}/20 · lite {Number(lite)}/200
-					</div>
-					<ActionButton action={runDaily} className="btn primary">
-						{running ? 'Đang chạy…' : '▶ Làm video ngay'}
-					</ActionButton>
-				</section>
-				{broken.length > 0 && (
-					<Link href="/settings#ket-noi" className="alert">
-						⚠ {broken.map((p) => PLATFORM_LABEL[p]).join(', ')} cần đăng nhập lại — video sẽ không tự đẩy nháp được. Bấm vào đây.
-					</Link>
-				)}
-				<AutoRefresh active={running} />
-				<main>{children}</main>
+				</div>
 			</body>
 		</html>
 	);

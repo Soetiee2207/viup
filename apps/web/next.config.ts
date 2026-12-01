@@ -1,10 +1,12 @@
 import type {NextConfig} from 'next';
 
 const config: NextConfig = {
-	transpilePackages: ['@viup/core', '@viup/publish'],
-	serverExternalPackages: ['@libsql/client'],
-	// App desktop mở 127.0.0.1:3210; khi cổng đó là `npm run dev` thì Next chặn JS dev từ origin này -> nút bấm không chạy
+	transpilePackages: ['@viup/core', '@viup/publish', '@viup/brain', '@viup/video'],
+	serverExternalPackages: ['@libsql/client', '@iconify-json/fluent-emoji-flat'],
 	allowedDevOrigins: ['127.0.0.1'],
+	experimental: {
+		agentUpgrade: 'security',
+	},
 };
 
 export default config;

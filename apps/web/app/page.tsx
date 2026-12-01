@@ -1,149 +1,193 @@
+import {ArrowRight, Clapperboard, Film, Radar, Sparkles} from 'lucide-react';
+import {desc, eq, sql} from 'drizzle-orm';
 import Link from 'next/link';
-import {readPublishSettings} from '@viup/core';
-import {addDays, listDays, listVideos, localDate, PLATFORM_LABEL, PLATFORMS} from '@/lib/viup';
-import {deleteVideo, pushDraftsNow, togglePosted} from './actions';
-import {ActionButton, CopyButton} from './ui';
+import {schema} from '@viup/core';
+import type {VideoSpec} from '@viup/video/types';
+import {DashboardQuickCreate} from '@/components/DashboardQuickCreate';
+import {PillarBadge} from '@/components/PillarBadge';
+import {getDb} from '@/lib/db';
+import {minQaScore} from '@/lib/pillars';
+import {listDays, listVideos} from '@/lib/viup';
 
 export const dynamic = 'force-dynamic';
 
-const dayLabel = (day: string, today: string) =>
-	day === today ? 'Hôm nay' : day === addDays(today, 1) ? 'Ngày mai' : day === addDays(today, -1) ? 'Hôm qua' : new Date(`${day}T12:00:00`).toLocaleDateString('vi-VN', {weekday: 'short', day: '2-digit', month: '2-digit'});
+export default async function DashboardPage() {
+	const db = await getDb();
+	const rawScripts = await db
+		.select({
+			id: schema.scripts.id,
+			spec: schema.scripts.spec,
+			qaReport: schema.scripts.qaReport,
+			status: schema.scripts.status,
+			topic: schema.ideas.title,
+			format: schema.ideas.format,
+		})
+		.from(schema.scripts)
+		.innerJoin(schema.ideas, eq(schema.scripts.ideaId, schema.ideas.id))
+		.orderBy(desc(schema.scripts.id))
+		.limit(6);
 
-export default async function VideosPage({searchParams}: {searchParams: Promise<{day?: string}>}) {
-	const today = localDate();
-	const {day: picked} = await searchParams;
-	const day = picked && /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : today;
-	const days = [...new Set([...listDays().filter((d) => d >= addDays(today, -7)), today, addDays(today, 1)])].sort();
-	const videos = listVideos(day);
-	const draftOn = readPublishSettings();
-	const draftPlatforms = (['tiktok', 'youtube'] as const).filter((p) => draftOn[p]);
-	const missingDrafts = videos.some((v) => draftPlatforms.some((p) => !v.uploads[p]?.id));
+	const recentScripts = rawScripts.map((r) => {
+		const spec = (typeof r.spec === 'string' ? JSON.parse(r.spec) : r.spec) as VideoSpec;
+		return {
+			id: r.id,
+			title: spec?.title || r.topic,
+			topic: r.topic,
+			format: r.format,
+			qaScore: minQaScore(r.qaReport),
+			status: r.status,
+		};
+	});
+
+	const [{ideasCount}] = await db
+		.select({ideasCount: sql<number>`count(*)`})
+		.from(schema.ideas)
+		.where(eq(schema.ideas.status, 'new'));
+
+	const [{scriptsCount}] = await db.select({scriptsCount: sql<number>`count(*)`}).from(schema.scripts);
+
+	const days = listDays();
+	const latestDay = days[0];
+	const latestVideos = latestDay ? listVideos(latestDay) : [];
+	const totalVideos = days.reduce((sum, d) => sum + listVideos(d).length, 0);
 
 	return (
-		<>
-			<div className="days">
-				{days.map((d) => {
-					const n = listVideos(d);
-					const done = n.filter((v) => PLATFORMS.some((p) => v.posted[p])).length;
-					return (
-						<Link key={d} href={d === today ? '/' : `/?day=${d}`} className={d === day ? 'day active' : 'day'}>
-							<span>{dayLabel(d, today)}</span>
-							<small>
-								{n.length} video{n.length ? ` · ${done} đã đăng` : ''}
-							</small>
+		<div className="space-y-8">
+			<DashboardQuickCreate />
+
+			<section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+				<Link
+					href="/ideas"
+					className="group rounded-2xl border border-slate-800/90 bg-[#111520] p-5 transition hover:border-cyan-500/40">
+					<div className="flex items-center justify-between">
+						<span className="text-xs font-medium text-slate-400">Ý Tưởng Mới Trên Radar</span>
+						<Radar className="h-4 w-4 text-cyan-400" />
+					</div>
+					<div className="mt-3 text-3xl font-bold text-white">{ideasCount}</div>
+					<div className="mt-2 inline-flex items-center gap-1 text-xs text-cyan-400 group-hover:underline">
+						<span>Mở Radar Ý Tưởng</span>
+						<ArrowRight className="h-3.5 w-3.5" />
+					</div>
+				</Link>
+
+				<Link
+					href="/studio"
+					className="group rounded-2xl border border-slate-800/90 bg-[#111520] p-5 transition hover:border-fuchsia-500/40">
+					<div className="flex items-center justify-between">
+						<span className="text-xs font-medium text-slate-400">Kịch Bản Đã Lưu</span>
+						<Clapperboard className="h-4 w-4 text-fuchsia-400" />
+					</div>
+					<div className="mt-3 text-3xl font-bold text-white">{scriptsCount}</div>
+					<div className="mt-2 inline-flex items-center gap-1 text-xs text-fuchsia-300 group-hover:underline">
+						<span>Vào Trạm Kịch Bản</span>
+						<ArrowRight className="h-3.5 w-3.5" />
+					</div>
+				</Link>
+
+				<Link
+					href="/videos"
+					className="group rounded-2xl border border-slate-800/90 bg-[#111520] p-5 transition hover:border-emerald-500/40">
+					<div className="flex items-center justify-between">
+						<span className="text-xs font-medium text-slate-400">Video Đã Render</span>
+						<Film className="h-4 w-4 text-emerald-400" />
+					</div>
+					<div className="mt-3 text-3xl font-bold text-white">{totalVideos}</div>
+					<div className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-300 group-hover:underline">
+						<span>Xem Thư Viện & Safe-Zone</span>
+						<ArrowRight className="h-3.5 w-3.5" />
+					</div>
+				</Link>
+
+				<Link
+					href="/settings"
+					className="group rounded-2xl border border-slate-800/90 bg-[#111520] p-5 transition hover:border-amber-500/40">
+					<div className="flex items-center justify-between">
+						<span className="text-xs font-medium text-slate-400">Cấu Hình AI & Giọng Đọc</span>
+						<Sparkles className="h-4 w-4 text-amber-400" />
+					</div>
+					<div className="mt-3 text-lg font-bold text-white">Studio Ready</div>
+					<div className="mt-3 inline-flex items-center gap-1 text-xs text-amber-300 group-hover:underline">
+						<span>Đổi Model agy & TTS</span>
+						<ArrowRight className="h-3.5 w-3.5" />
+					</div>
+				</Link>
+			</section>
+
+			<div className="grid gap-6 lg:grid-cols-2">
+				<section className="rounded-2xl border border-slate-800/90 bg-[#111520] p-5">
+					<div className="mb-4 flex items-center justify-between">
+						<h2 className="text-base font-bold text-white">Kịch Bản Gần Đây</h2>
+						<Link href="/studio" className="text-xs font-medium text-cyan-400 hover:underline">
+							Xem tất cả →
 						</Link>
-					);
-				})}
-			</div>
-
-			{videos.length > 0 && missingDrafts && day >= today && (
-				<div className="card row">
-					<span className="muted">
-						Video ngày này chưa đẩy nháp hết. Lần tự chạy sẽ đẩy video <b>hôm nay</b>; muốn có sớm thì bấm.
-					</span>
-					<ActionButton action={pushDraftsNow.bind(null, day)} className="btn small">
-						⇪ Đẩy nháp {draftPlatforms.map((p) => PLATFORM_LABEL[p]).join(' + ')} ngay
-					</ActionButton>
-				</div>
-			)}
-
-			{videos.length === 0 ? (
-				<div className="card empty">
-					<p>Chưa có video cho ngày này.</p>
-					<p className="muted">Bấm “▶ Làm video ngay” ở trên, hoặc đợi lần tự chạy kế tiếp.</p>
-				</div>
-			) : (
-				<div className="videos">
-					{videos.map((v, i) => (
-						<article key={v.file} className="card video">
-							<video src={`/api/video/${day}/${encodeURIComponent(v.file)}#t=1.5`} controls preload="metadata" playsInline />
-							<div className="info">
-								<div className="muted">
-									Video {i + 1} · {v.sizeMb.toFixed(1)} MB
-								</div>
-								<h3>{v.youtubeTitle.replace(/ #Shorts$/, '') || v.topic}</h3>
-
-								<div className="field">
-									<label>TikTok / Facebook</label>
-									<div className="copyrow">
-										<code>{v.caption}</code>
-										<CopyButton text={v.caption} label="Copy" />
-									</div>
-								</div>
-								<div className="field">
-									<label>YouTube — tiêu đề</label>
-									<div className="copyrow">
-										<code>{v.youtubeTitle}</code>
-										<CopyButton text={v.youtubeTitle} label="Copy" />
-									</div>
-								</div>
-								<div className="field">
-									<label>YouTube — mô tả</label>
-									<div className="copyrow">
-										<code>
-											<span className="clamp">{v.description}</span>
-										</code>
-										<CopyButton text={v.description} label="Copy" />
-									</div>
-								</div>
-
-								{draftPlatforms.length > 0 && (
-									<div className="field">
-										<label>Nháp</label>
-										<div className="platforms small">
-											{draftPlatforms.map((p) => {
-												const u = v.uploads[p];
-												if (u?.id)
-													return p === 'youtube' ? (
-														<a key={p} className="badge ok" href={u.url} target="_blank" rel="noreferrer">
-															{v.posted.youtube ? '✓ Đã có trên YouTube' : '✓ YouTube riêng tư — mở Studio'}
-														</a>
-													) : (
-														<span key={p} className="badge ok" title="Mở app TikTok trên điện thoại → Hộp thư → thông báo video sẵn sàng">
-															{v.posted.tiktok ? '✓ Đã có trên TikTok' : '✓ Nháp TikTok (xem trên điện thoại)'}
-														</span>
-													);
-												if (u?.error)
-													return (
-														<span key={p} className="badge warn" title={u.error}>
-															✗ {PLATFORM_LABEL[p]} lỗi — sẽ thử lại
-														</span>
-													);
-												return (
-													<span key={p} className="badge">
-														{PLATFORM_LABEL[p]}: chưa đẩy
-													</span>
-												);
-											})}
+					</div>
+					{recentScripts.length === 0 ? (
+						<p className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-sm text-slate-400">
+							Chưa có kịch bản nào. Nhập chủ đề ở trên hoặc quét Radar Ý Tưởng để bắt đầu!
+						</p>
+					) : (
+						<div className="space-y-3">
+							{recentScripts.map((s) => (
+								<Link
+									key={s.id}
+									href={`/studio/${s.id}`}
+									className="flex items-start justify-between gap-3 rounded-xl border border-slate-800/80 bg-slate-900/60 p-3.5 transition hover:border-cyan-500/40 hover:bg-slate-900">
+									<div className="min-w-0 flex-1">
+										<div className="flex flex-wrap items-center gap-2">
+											<PillarBadge pillar={s.format} />
+											{s.qaScore !== null && (
+												<span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+													QA {s.qaScore}/5
+												</span>
+											)}
 										</div>
+										<div className="mt-1.5 truncate text-sm font-semibold text-white">{s.title}</div>
+										<div className="truncate text-xs text-slate-400">{s.topic}</div>
 									</div>
-								)}
+									<ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-500" />
+								</Link>
+							))}
+						</div>
+					)}
+				</section>
 
-								<div className="field">
-									<label>Đã đăng</label>
-									<div className="platforms">
-										{PLATFORMS.map((p) => (
-											<ActionButton key={p} action={togglePosted.bind(null, day, v.file, p)} className={v.posted[p] ? 'chip on' : 'chip'}>
-												{v.posted[p] ? '✓ ' : ''}
-												{PLATFORM_LABEL[p]}
-											</ActionButton>
-										))}
+				<section className="rounded-2xl border border-slate-800/90 bg-[#111520] p-5">
+					<div className="mb-4 flex items-center justify-between">
+						<h2 className="text-base font-bold text-white">
+							Video Mới Nhất {latestDay ? `(${latestDay})` : ''}
+						</h2>
+						<Link href="/videos" className="text-xs font-medium text-cyan-400 hover:underline">
+							Mở Thư Viện 9:16 →
+						</Link>
+					</div>
+					{latestVideos.length === 0 ? (
+						<p className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-sm text-slate-400">
+							Chưa có video nào được render. Chọn một kịch bản trong Trạm Kịch Bản để render MP4!
+						</p>
+					) : (
+						<div className="grid gap-3 sm:grid-cols-2">
+							{latestVideos.slice(0, 4).map((v) => (
+								<Link
+									key={v.file}
+									href={`/videos?day=${latestDay}&file=${encodeURIComponent(v.file)}`}
+									className="group overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/60 p-3 transition hover:border-cyan-500/40">
+									<div className="flex items-center justify-between gap-2 text-xs">
+										<span className="font-mono text-slate-400">{v.file}</span>
+										<span className="text-slate-500">{v.sizeMb.toFixed(1)} MB</span>
 									</div>
-								</div>
-								<div className="actions">
-									<a className="btn small" href={`/api/video/${day}/${encodeURIComponent(v.file)}`} download={v.file}>
-										Tải file
-									</a>
-									<ActionButton action={deleteVideo.bind(null, day, v.file)} className="btn small danger" confirm="Xoá video này? Lần tự chạy sau sẽ làm video khác bù vào.">
-										Xoá (không ưng)
-									</ActionButton>
-								</div>
-								<p className="hint muted">Nhớ bật nhãn “nội dung do AI tạo” khi đăng.</p>
-							</div>
-						</article>
-					))}
-				</div>
-			)}
-		</>
+									<div className="mt-1.5 line-clamp-2 text-sm font-semibold text-white group-hover:text-cyan-300">
+										{v.title || v.topic || v.name}
+									</div>
+									<div className="mt-2 flex items-center gap-2 text-[11px] text-slate-400">
+										{v.format && <PillarBadge pillar={v.format} />}
+										{v.posted.tiktok && <span className="text-emerald-300">Đã đăng TikTok</span>}
+									</div>
+								</Link>
+							))}
+						</div>
+					)}
+				</section>
+			</div>
+		</div>
 	);
 }

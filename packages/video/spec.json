@@ -1,53 +1,117 @@
 {
-  "hook": "Bạn có biết?",
-  "music": "music/sunny-reef.mp3",
+  "title": "Vì sao 3 giờ sáng não hay nghĩ lung tung?",
+  "hook": "NÃO BẠN ĐANG LỪA BẠN?",
+  "mood": "mystery",
+  "guest": {
+    "name": "Tiềm Thức",
+    "role": "Bộ não lúc 3h sáng",
+    "voice": "tram",
+    "hairColor": "#312e81",
+    "shirtColor": "#0f766e"
+  },
   "lines": [
     {
-      "text": "Bạch tuộc có tới ba trái tim!",
+      "text": "Tại sao cứ đúng ba giờ sáng là não bạn lại lôi hết chuyện xấu hổ năm cấp hai ra kể?",
+      "speaker": "host",
       "emotion": "ngacnhien",
+      "pose": "shock",
+      "camera": "zoom-punch",
       "beats": [
-        {"layout": "crab-closeup"},
-        {"from": "ba trái tim", "layout": "count", "props": [{"icon": "anatomical-heart", "count": 3}], "label": "3 TRÁI TIM", "bg": "burst"}
+        {
+          "scene": "hook-slam",
+          "visualData": {"badge": "CẢNH BÁO 3H SÁNG"}
+        },
+        {
+          "from": "não bạn",
+          "scene": "evidence-board",
+          "visualData": {
+            "badge": "HỒ SƠ MẤT NGỦ",
+            "cards": [
+              {"title": "02:58 SÁNG", "note": "Vừa nhắm mắt chuẩn bị ngủ", "icon": "alarm-clock"},
+              {"title": "KÝ ỨC CẤP 2", "note": "Tự nhiên nhớ chuyện lỡ miệng", "icon": "brain"}
+            ]
+          }
+        }
       ]
     },
     {
-      "text": "Hai tim bơm máu qua mang, tim còn lại bơm máu đi khắp cơ thể.",
+      "text": "Hóa ra lúc nửa đêm, thùy trán chịu trách nhiệm lý trí đã đi ngủ trước tám mươi phần trăm!",
+      "speaker": "host",
       "emotion": "binhthuong",
+      "pose": "point",
+      "camera": "wide",
       "beats": [
-        {"props": [{"icon": "anatomical-heart", "count": 2}, {"icon": "lungs"}], "label": "2 TIM CHO MANG"},
-        {"layout": "object-hero", "props": [{"icon": "anatomical-heart"}], "label": "1 TIM CHO CƠ THỂ"}
+        {
+          "scene": "stat-reveal",
+          "visualData": {
+            "badge": "CƠ CHẾ NÃO BỘ",
+            "stat": {
+              "value": 80,
+              "suffix": "%",
+              "unit": "Thùy trán tắt chế độ kiểm soát",
+              "bars": [
+                {"label": "Cảm xúc (Amygdala)", "value": 92},
+                {"label": "Lý trí (Thùy trán)", "value": 20}
+              ]
+            }
+          }
+        }
       ]
     },
     {
-      "text": "Và máu của chúng có màu xanh dương!",
+      "text": "Đúng lúc đó, mình nhảy vào bật chế độ phóng đại mọi nỗi sợ lên gấp mười lần.",
+      "speaker": "guest",
+      "emotion": "nghingo",
+      "pose": "whisper",
+      "camera": "pan-right",
+      "beats": [
+        {
+          "scene": "dialogue-stage"
+        }
+      ]
+    },
+    {
+      "text": "Ban ngày bạn thấy chuyện nhỏ xíu, nhưng ba giờ sáng lại tưởng như tận thế.",
+      "speaker": "host",
+      "emotion": "hoanghot",
+      "pose": "mindblown",
+      "camera": "shake",
+      "beats": [
+        {
+          "scene": "split-compare",
+          "visualData": {
+            "badge": "BAN NGÀY VS 3H SÁNG",
+            "compare": {
+              "leftTitle": "14:00 CHIỀU",
+              "leftText": "Kệ đi, mai tính tiếp",
+              "leftIcon": "sun",
+              "rightTitle": "03:00 SÁNG",
+              "rightText": "Cuộc đời mình toang rồi!",
+              "rightIcon": "crescent-moon"
+            }
+          }
+        },
+        {
+          "from": "ba giờ sáng",
+          "scene": "mind-blown",
+          "visualData": {"badge": "MẤT KIỂM SOÁT!"}
+        }
+      ]
+    },
+    {
+      "text": "Hôm qua lúc ba giờ sáng bạn thức trắng vì nghĩ chuyện gì, bình luận thử xem?",
+      "speaker": "host",
       "emotion": "vui",
+      "pose": "point",
+      "camera": "wide",
       "beats": [
-        {"layout": "crab-presents", "props": [{"icon": "droplet"}]},
-        {"props": [{"icon": "blue-heart"}], "label": "MÁU XANH DƯƠNG"}
-      ]
-    },
-    {
-      "text": "Lý do là máu bạch tuộc dùng đồng, thay vì sắt để vận chuyển oxy.",
-      "emotion": "binhthuong",
-      "beats": [
-        {"layout": "crab-presents", "props": [{"icon": "octopus"}]},
-        {"from": "thay vì", "layout": "versus", "props": [{"icon": "coin"}, {"icon": "nut-and-bolt"}], "label": "ĐỒNG THAY VÌ SẮT"}
-      ]
-    },
-    {
-      "text": "Nhưng khi bơi, trái tim chính lại ngừng đập, nên chúng rất nhanh mệt.",
-      "emotion": "buon",
-      "beats": [
-        {"layout": "object-hero", "props": [{"icon": "water-wave"}]},
-        {"props": [{"icon": "anatomical-heart"}], "label": "TIM NGỪNG ĐẬP"},
-        {"layout": "crab-closeup"}
-      ]
-    },
-    {
-      "text": "Theo dõi Crab vibe để biết thêm nhiều điều thú vị nhé!",
-      "emotion": "vui",
-      "beats": [
-        {"layout": "crab-presents", "props": [{"icon": "bell"}], "label": "THEO DÕI CRAB VIBE"}
+        {
+          "scene": "debate-cta",
+          "visualData": {
+            "badge": "CHIA SẺ NGAY",
+            "ctaQuestion": "3 giờ sáng qua bạn bị não lôi chuyện gì ra hù?"
+          }
+        }
       ]
     }
   ]
